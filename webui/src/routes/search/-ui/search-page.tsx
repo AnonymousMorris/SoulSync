@@ -321,11 +321,14 @@ export function SearchPage() {
    * /artist-detail/$source/$id and a two-segment path resolves to nothing.
    */
   const onArtistHref = (artist: SearchArtist, inLibrary: boolean) =>
-    inLibrary
-      ? artistDetailPath(artist.id ?? '')
-      : artistDetailPath(artist.id ?? '', state.activeSource, artist.name);
+    !artist.id
+      ? '#'
+      : inLibrary
+        ? artistDetailPath(artist.id)
+        : artistDetailPath(artist.id, state.activeSource, artist.name);
 
-  const onLabelHref = (label: SearchLabel) => labelDetailPath(label.id ?? '', label.name);
+  const onLabelHref = (label: SearchLabel) =>
+    label.id ? labelDetailPath(label.id, label.name) : '#';
 
   const counts = resultCounts({
     dbArtists: results.db_artists,

@@ -1,7 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { guardPageAccess } from '@/platform/shell/route-guard';
-
 import {
   lastfmListeningImportStatusQueryOptions,
   listenbrainzListeningImportStatusQueryOptions,
@@ -13,9 +11,6 @@ import { StatsPage } from './-ui/stats-page';
 
 export const Route = createFileRoute('/stats')({
   validateSearch: statsSearchSchema,
-  beforeLoad: ({ context }) => {
-    guardPageAccess(context.shell.bridge, 'stats');
-  },
   loaderDeps: ({ search }) => ({
     range: search.range,
   }),

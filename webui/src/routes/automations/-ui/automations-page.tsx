@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 
-import { useProfile, useReactPageShell } from '@/platform/shell/route-controllers';
+import { useProfile } from '@/platform/shell/route-controllers';
 
 import type { Automation, AutomationsSearch } from '../-automations.types';
 
@@ -43,8 +43,6 @@ import { type DeleteGroupChoice, DeleteGroupDialog } from './delete-group-dialog
 import { GroupDropdown } from './group-dropdown';
 
 export function AutomationsPage() {
-  useReactPageShell('automations');
-
   const { profileId } = useProfile();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });

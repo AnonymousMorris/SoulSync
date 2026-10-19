@@ -22,10 +22,9 @@ SEARCH_HELPERS = (
 
 
 def test_react_still_emits_label_detail_hrefs():
-    assert "/label-detail/" in SEARCH_HELPERS, (
-        "labelDetailPath no longer emits /label-detail/ hrefs — update the "
-        "shell-bridge claim to whatever it emits now"
-    )
+    # Search uses the same URL builder as the router and classic scripts.
+    # Its emitted paths are exercised by route-manifest.test.ts and browser tests.
+    assert "buildLabelDetailPath as labelDetailPath" in SEARCH_HELPERS
 
 
 def test_shell_bridge_claims_the_label_detail_path():

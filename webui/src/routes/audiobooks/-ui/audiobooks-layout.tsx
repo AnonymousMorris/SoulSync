@@ -1,7 +1,6 @@
 import { Outlet } from '@tanstack/react-router';
 
 import { MediaPlayerBar } from '@/components/media-player-bar/media-player-bar';
-import { useReactPageShell } from '@/platform/shell/route-controllers';
 
 import { sampleStreamUrl } from '../-audiobooks.api';
 import { useAudiobookContext } from './audiobook-context';
@@ -15,7 +14,6 @@ import styles from './audiobooks-page.module.css';
  * route.tsx so it can wrap this component.
  */
 export function AudiobooksLayout() {
-  useReactPageShell('audiobooks');
   const { playback, togglePlay, closePlayer } = useAudiobookContext();
 
   return (

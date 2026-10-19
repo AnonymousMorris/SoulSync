@@ -1,18 +1,17 @@
-import { useRouteContext, useRouter } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect } from 'react';
+import { useRouteContext, useRouterState } from '@tanstack/react-router';
+import { useLayoutEffect } from 'react';
 
-import { appURL } from '@/platform/url-base';
+import type { ShellContext } from './bridge';
 
-import { getProfileHomePath, type ShellContext, type ShellPageId } from './bridge';
+import { getShellRouteByPath } from './route-manifest';
 
 export const ROUTER_ROOT_ID = 'webui-react-root';
 
 export function useShellContext(): ShellContext {
-  const context = useRouteContext({
+  return useRouteContext({
     from: '__root__',
     select: (routeContext) => routeContext.shell,
   });
-  return context;
 }
 
 export function useShellBridge() {
@@ -27,37 +26,18 @@ export function useShellStatus() {
   return useShellContext().status ?? null;
 }
 
-export function LegacyRouteController({ pathname }: { pathname: string }) {
-  const bridge = useShellBridge();
-
-  useEffect(() => {
-    if (!bridge) return;
-    bridge.activateLegacyPath(pathname);
-  }, [bridge, pathname]);
-
-  return null;
-}
-
-export function useReactPageShell(pageId: ShellPageId) {
-  const bridge = useShellBridge();
-  const router = useRouter();
+/** One activation path for direct loads, links, redirects and Back/Forward. */
+export function ShellRouteController() {
+  const { bridge, profile } = useShellContext();
+  // Matches change when a route commits, not when navigation starts. Never
+  // reveal a pending/denied destination while its beforeLoad gate is running.
+  const pathname = useRouterState({ select: (state) => state.matches.at(-1)?.pathname });
+  const route = pathname ? getShellRouteByPath(pathname) : undefined;
 
   useLayoutEffect(() => {
-    if (!bridge) return;
-    if (!bridge.isPageAllowed(pageId)) return;
+    // Video URLs are deliberately not music routes; their shell owns activation.
+    if (route) return bridge.activatePage(route);
+  }, [bridge, profile.profileId, route]);
 
-    bridge.setActivePageChrome(pageId);
-    bridge.showReactHost(pageId);
-  }, [bridge, pageId]);
-
-  useEffect(() => {
-    if (!bridge) return;
-
-    if (!bridge.isPageAllowed(pageId)) {
-      void router.navigate({ href: appURL(getProfileHomePath(bridge)), replace: true });
-      return;
-    }
-  }, [bridge, pageId, router]);
-
-  return bridge;
+  return null;
 }

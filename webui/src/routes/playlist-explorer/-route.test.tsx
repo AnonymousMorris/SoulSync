@@ -107,8 +107,7 @@ describe('playlist-explorer route', () => {
     // The route's own module is what the router loads; naming both here keeps
     // the export-coverage gate honest about the seam.
     expect(Route.options.component).toBe(ExplorerPage);
-    // Guarded like every other React page, and it warms the picker's query.
-    expect(typeof Route.options.beforeLoad).toBe('function');
+    // The root route owns permissions; this loader warms the picker's query.
     expect(typeof Route.options.loader).toBe('function');
   });
 

@@ -11,6 +11,8 @@
  * The assignment list IS the compatibility contract - the census test pins it.
  */
 
+import { buildArtistDetailPath, buildLabelDetailPath } from '@/platform/shell/route-manifest';
+
 import {
   blockFromSearch,
   closeBlocklistModal,
@@ -82,6 +84,9 @@ import { initWeatherPreviewSettings } from './weather-preview-settings';
 
 /** every name the rest of the app may reach through window. */
 export const SHELL_WINDOW_EXPORTS = {
+  // Shared URL builders, also used by the React router and cards.
+  buildArtistDetailPath,
+  buildLabelDetailPath,
   // blocklist.js (ported aug 26)
   openBlocklistModal,
   closeBlocklistModal,

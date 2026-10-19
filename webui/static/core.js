@@ -66,7 +66,6 @@ let activeDownloadProcesses = {};
 // stays dormant and every bare read resolves to the same binding.
 let listenbrainzPlaylistsCache = {};
 let listenbrainzTracksCache = {};
-let discoverPageInitialized = false;
 /**
  * Show the modal of an already-active download process, for the React pages.
  *

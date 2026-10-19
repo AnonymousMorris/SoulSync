@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { useProfile, useReactPageShell } from '@/platform/shell/route-controllers';
+import { useProfile } from '@/platform/shell/route-controllers';
 
 import type { Discography, DiscographyBucket, DiscographyRelease } from '../-artist-detail.types';
 
@@ -60,8 +60,6 @@ import { SimilarArtistsSection } from './similar-artists-section';
 const BUCKETS: DiscographyBucket[] = ['albums', 'eps', 'singles'];
 
 export function ArtistDetailPage() {
-  useReactPageShell('artist-detail');
-
   // Deliberately NOT profile-scoped: /api/artist-detail is not, and the
   // vanilla never keyed this page on a profile either.
   const { source, id } = Route.useParams();

@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { useProfile, useReactPageShell } from '@/platform/shell/route-controllers';
+import { useProfile } from '@/platform/shell/route-controllers';
 
 import {
   addWatchlistArtist,
@@ -105,8 +105,6 @@ function providerLabel(source: string | null | undefined): string {
 }
 
 export function WatchlistPage() {
-  useReactPageShell('watchlist');
-
   const { profileId } = useProfile();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });

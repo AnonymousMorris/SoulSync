@@ -10,8 +10,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import { useReactPageShell } from '@/platform/shell/route-controllers';
-
 import type { ExplorerArtist, ExplorerMeta, ExplorerMode, ExplorerTrack } from '../-explorer.types';
 
 import { fetchAlbumTracks, fetchMirroredPlaylists, streamBuildTree } from '../-explorer.api';
@@ -42,8 +40,6 @@ import { ExplorerWishlistModal } from './explorer-wishlist-modal';
 export const EXPLORER_PLAYLISTS_QUERY_KEY = ['playlist-explorer', 'mirrored-playlists'];
 
 export function ExplorerPage() {
-  useReactPageShell('playlist-explorer');
-
   const viewportRef = useRef<HTMLDivElement>(null);
   const treeRef = useRef<HTMLDivElement>(null);
 

@@ -221,13 +221,11 @@ export function navigateToArtistDetail(
   artistId: string | number,
   artistName: string,
   sourceOverride: string | null = null,
-  options: { skipRouteChange?: boolean } = {},
 ): void {
   const normalizedSource = sourceOverride || null;
 
-  // Skip reload if already on this exact artist/source (prevents double-fetch
-  // when the router fires activateLegacyPath after navigating to an
-  // /artist-detail/:source/:id URL).
+  // The route owns fetching; this compatibility entry maintains the artist
+  // state and return-label stack still read by shared legacy actions.
   if (
     artistId &&
     String(artistId) === String(artistDetailPageState.currentArtistId) &&
@@ -237,7 +235,7 @@ export function navigateToArtistDetail(
       navigateToPage?.('artist-detail', {
         artistId,
         artistSource: normalizedSource,
-        skipRouteChange: options.skipRouteChange === true,
+        artistName,
       });
     }
     return;
@@ -304,7 +302,7 @@ export function navigateToArtistDetail(
   navigateToPage?.('artist-detail', {
     artistId,
     artistSource: normalizedSource,
-    skipRouteChange: options.skipRouteChange === true,
+    artistName,
   });
 }
 

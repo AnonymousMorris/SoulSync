@@ -5,7 +5,6 @@ import { useState } from 'react';
 
 import { Button } from '@/components/form/form';
 import { PageHeader } from '@/components/page-header';
-import { useReactPageShell } from '@/platform/shell/route-controllers';
 
 import type { ImportQueueEntry } from '../-import.types';
 
@@ -23,7 +22,6 @@ import { SettingsDrawer } from './settings-drawer';
  * which used to sit inline above the results and get scrolled past.
  */
 export function ImportPage() {
-  useReactPageShell('import');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const inbox = useQuery(importInboxQueryOptions());
   const { refresh, refreshing } = useInboxRefresh();

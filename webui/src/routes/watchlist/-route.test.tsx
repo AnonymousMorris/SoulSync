@@ -1247,11 +1247,7 @@ describe('watchlist route survives a backend outage', () => {
 
     const { router } = renderWatchlistRoute(['/watchlist']);
 
-    // Positive proof the PAGE component mounted — useReactPageShell calls this
-    // on mount, so it cannot pass while the error component is showing instead.
-    await waitFor(() =>
-      expect(window.SoulSyncWebShellBridge!.showReactHost).toHaveBeenCalledWith('watchlist'),
-    );
+    await screen.findByRole('heading', { name: 'Watchlist' });
     expect(screen.queryByText('Something went wrong')).toBeNull();
     expect(router.state.location.pathname).toBe('/watchlist');
   });

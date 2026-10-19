@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { DialogBody, DialogFooter, DialogFrame, DialogHeader } from '@/components/dialog';
 import { Button, FormField, TextArea } from '@/components/form';
-import { useProfile, useReactPageShell } from '@/platform/shell/route-controllers';
+import { useProfile } from '@/platform/shell/route-controllers';
 
 import type { RequestItem, RequestTab } from '../-requests.types';
 
@@ -55,7 +55,6 @@ function refreshBadge() {
 }
 
 export function RequestsPage() {
-  useReactPageShell('requests');
   const { isAdmin, profileId } = useProfile();
   const queryClient = useQueryClient();
   const navigate = useNavigate({ from: Route.fullPath });

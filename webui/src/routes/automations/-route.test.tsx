@@ -65,7 +65,9 @@ describe('automations route', () => {
     await screen.findByText('Nightly');
     expect(document.querySelector('.automx')).not.toBeNull();
     // The legacy controller must NOT have been asked to activate the old page.
-    expect(window.SoulSyncWebShellBridge!.activateLegacyPath).not.toHaveBeenCalled();
+    expect(window.SoulSyncWebShellBridge!.activatePage).toHaveBeenCalledWith(
+      expect.objectContaining({ pageId: 'automations', kind: 'react' }),
+    );
   });
 
   it('loads the list and the master state before painting', async () => {
@@ -134,11 +136,7 @@ describe('automations route survives a backend outage', () => {
 
     const { router } = renderRoute(['/automations']);
 
-    // Positive proof the PAGE mounted — useReactPageShell calls this on mount,
-    // so it cannot pass while the error component is showing instead.
-    await waitFor(() =>
-      expect(window.SoulSyncWebShellBridge!.showReactHost).toHaveBeenCalledWith('automations'),
-    );
+    await waitFor(() => expect(document.querySelector('.automx')).not.toBeNull());
     expect(screen.queryByText('Something went wrong')).toBeNull();
     expect(router.state.location.pathname).toBe('/automations');
   });

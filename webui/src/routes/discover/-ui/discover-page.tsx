@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getShellProfileContext } from '@/platform/shell/bridge';
+import { buildArtistDetailPath } from '@/platform/shell/route-manifest';
 
 import type { WebLens } from '../-discover.artist-web';
 import type { CacheItem } from '../-discover.cache-sections';
@@ -142,14 +143,8 @@ import { YourArtistsShelf } from './your-artists-shelf';
  * do.
  */
 
-/** buildArtistDetailPath (init.js 2964): /artist-detail/<source>/<id>. */
 function detailPath(artistId: unknown, source?: string | null, name?: string | null): string {
-  const normalized =
-    String(source ?? '')
-      .trim()
-      .toLowerCase() || 'library';
-  const path = `/artist-detail/${encodeURIComponent(normalized)}/${encodeURIComponent(String(artistId))}`;
-  return name ? `${path}?name=${encodeURIComponent(name)}` : path;
+  return buildArtistDetailPath(String(artistId), source, name);
 }
 
 /** The source-logo urls core.js holds as globals (915-922) — shared assets. */

@@ -1,16 +1,15 @@
 // INITIALIZATION
 // ===============================
-let navigationEpoch = 0;
-let _optimisticNavPageId = null;
-
 // Schedule heavy per-page init during browser idle time so navigation paints and
 // the page becomes scrollable first. timeout caps the delay so content still loads
 // promptly. Falls back to a macrotask in browsers without requestIdleCallback.
 function _scheduleHeavyInit(fn) {
     if (typeof requestIdleCallback === 'function') {
-        requestIdleCallback(fn, { timeout: 200 });
+        const id = requestIdleCallback(fn, { timeout: 200 });
+        return () => cancelIdleCallback(id);
     } else {
-        setTimeout(fn, 0);
+        const id = setTimeout(fn, 0);
+        return () => clearTimeout(id);
     }
 }
 
@@ -634,18 +633,6 @@ function getCurrentProfileContext() {
         avatarColor: currentProfile.avatar_color || '',
         avatarUrl: currentProfile.avatar_url || '',
     };
-}
-
-function activatePage(pageId, options = {}) {
-    const forceReload = options.forceReload === true;
-    const pageElement = document.getElementById(`${pageId}-page`);
-    const isPageVisible = pageElement ? pageElement.classList.contains('active') : false;
-
-    if (!forceReload && pageId === currentPage && isPageVisible) return;
-
-    showLegacyPage(pageId);
-    setActivePageChrome(pageId);
-    loadPageData(pageId);
 }
 
 function renderProfileAvatar(el, profile) {
@@ -4091,8 +4078,18 @@ function initApp() {
     // body.app-locked so a bypassed overlay shows nothing). Do this FIRST so
     // component init below measures real layout, not a display:none container.
     document.body.classList.remove('app-locked');
+    // Video homes remain owned by the video shell. Music startup is handled
+    // by the router, independently of download-snapshot hydration.
+    const videoHome = profileVideoHomePage();
+    if (videoHome && PF_BOOT_PATH === '/' && typeof window._switchAppSide === 'function') {
+        const videoNav = document.querySelector(`.video-nav .nav-button[data-video-page="${videoHome}"]`);
+        if (videoNav) {
+            document.querySelectorAll('.video-nav .nav-button.active').forEach(b => b.classList.remove('active'));
+            videoNav.classList.add('active');
+            window._switchAppSide('video');
+        }
+    }
     // Initialize components
-    initializeNavigation();
     initializeMobileNavigation();
     initializeMediaPlayer();
     initExpandedPlayer();
@@ -4156,93 +4153,12 @@ function initApp() {
 // NAVIGATION SYSTEM
 // ===============================
 
-function initializeNavigation() {
-    // Sidebar navigation is now driven by native link navigation.
-    // Page activation and active-state styling are synchronized from the
-    // current URL by the shell bridge and route controllers.
-}
-
-const _DEEPLINK_VALID_PAGES = new Set([
-    'dashboard', 'sync', 'search', 'discover', 'automations',
-    'library', 'import', 'settings', 'help', 'issues', 'stats', 'watchlist',
-    'wishlist', 'active-downloads', 'artist-detail', 'playlist-explorer',
-    'hydrabase', 'tools', 'chat', 'podcasts', 'audiobooks', 'requests',
-    'sample-studio'
-]);
-
-function _getPageFromPath() {
-    const router = getWebRouter();
-    const resolved = router?.resolvePageId?.((window.SoulSyncURL?.strip(window.location.pathname) ?? window.location.pathname));
-    if (resolved) return resolved;
-
-    const path = (window.SoulSyncURL?.strip(window.location.pathname) ?? window.location.pathname).replace(/^\/+|\/+$/g, '');
-    if (!path) return 'dashboard';
-    const segs = path.split('/');
-    const basePage = segs[0];
-    if (!_DEEPLINK_VALID_PAGES.has(basePage)) return 'dashboard';
-    // Context-dependent pages fall back to a sensible parent
-    if (basePage === 'playlist-explorer') return 'library';
-    return basePage;
-}
-
-function _normalizeArtistDetailSource(source) {
-    const value = (source || '').toString().trim().toLowerCase();
-    return value || 'library';
-}
-
-function buildArtistDetailPath(artistId, source = null, name = null, focusAlbumId = null) {
-    if (!artistId) {
-        throw new Error('artistId is required for artist-detail navigation');
-    }
-    const normalizedSource = _normalizeArtistDetailSource(source);
-    let path = '/artist-detail/' + encodeURIComponent(normalizedSource) + '/' + encodeURIComponent(String(artistId));
-    // Some sources (Bandcamp) have no numeric-ID lookup API at all — the
-    // artist's display name has to travel with the URL, or a page load /
-    // browser-back landing on this route has nothing to resolve against.
-    if (name) {
-        path += '?name=' + encodeURIComponent(name);
-    }
-    // ?album= names the album to open on arrival (the library's album grid).
-    if (focusAlbumId) {
-        path += (name ? '&' : '?') + 'album=' + encodeURIComponent(String(focusAlbumId));
-    }
-    return path;
-}
-
-function parseArtistDetailPath(pathname = (window.SoulSyncURL?.strip(window.location.pathname) ?? window.location.pathname)) {
-    const segs = String(pathname || '').split('/').filter(Boolean);
-    if (segs[0] !== 'artist-detail' || segs.length < 3) return null;
-
-    const source = decodeURIComponent(segs[1] || '');
-    const artistId = decodeURIComponent(segs.slice(2).join('/'));
-    if (!source || !artistId) return null;
-
-    const name = new URLSearchParams(window.location.search).get('name') || '';
-
-    return {
-        artistId,
-        source: source.toLowerCase() === 'library' ? null : source,
-        name,
-    };
-}
-
 // ---- Label detail (a record label's catalog, monitored like a watchlist) ----
-// A static legacy page; the label MBID rides the query string so a reload /
-// browser-back can re-resolve it. Purely additive, parallel to artist-detail
-// but far simpler (no dynamic route, no label stack).
+// Retain the return target used by the React page's Back button.
 let _labelDetailState = { id: null, name: null };
 let _labelDetailReturnTo = 'search';   // where the Back button returns to
 
-function buildLabelDetailPath(labelId, name = null) {
-    if (!labelId) throw new Error('labelId is required for label-detail navigation');
-    // Real path-based route (like artist-detail) so a refresh reloads the page.
-    let path = '/label-detail/' + encodeURIComponent(String(labelId));
-    if (name) path += '?name=' + encodeURIComponent(name);
-    return path;
-}
-
-
-function navigateToLabelDetail(labelId, name = null, options = {}) {
+function navigateToLabelDetail(labelId, name = null) {
     if (!labelId) return;
     // Remember where we came from so the label-detail Back button returns there
     // (raw history.back() is unreliable through the SPA router).
@@ -4259,7 +4175,6 @@ function navigateToLabelDetail(labelId, name = null, options = {}) {
     navigateToPage('label-detail', {
         labelId: String(labelId),
         labelName: name || '',
-        skipRouteChange: options.skipRouteChange === true,
     });
 }
 
@@ -4349,47 +4264,6 @@ function initializeMobileNavigation() {
         if (hamburgerBtn.contains(event.target)) return;
         closeMobileNav();
     });
-
-    // A drag inside the drawer must never count as a tap on the link under the
-    // finger. Reported as "responds to scrolling as a tap first, making it
-    // change pages on each scroll" — every attempt to scroll the nav list
-    // navigated instead. Browsers normally cancel the synthetic click once a
-    // touch moves far enough, but they don't when the gesture scrolled nothing,
-    // which is exactly the case in a drawer whose list is short or already at
-    // an edge. Track the movement ourselves and swallow the click.
-    //
-    // Capture phase so this runs BEFORE the .nav-button handlers below and the
-    // anchors' own default navigation.
-    let touchStart = null;
-    let touchDragged = false;
-    const TAP_SLOP_PX = 8;   // a tap wobbles a few px; a drag does not
-
-    sidebar.addEventListener('touchstart', (event) => {
-        touchStart = event.touches.length === 1
-            ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
-            : null;
-        touchDragged = false;
-    }, { passive: true });
-
-    sidebar.addEventListener('touchmove', (event) => {
-        if (!touchStart) return;
-        // Distance, not just vertical travel. A drag across the drawer moves
-        // mostly sideways and a Y-only check waves it straight through — the
-        // click then lands on whatever was under the FINGER AT TOUCHSTART,
-        // which is how pressing one entry and dragging away still opened it.
-        const dx = event.touches[0].clientX - touchStart.x;
-        const dy = event.touches[0].clientY - touchStart.y;
-        if (Math.hypot(dx, dy) > TAP_SLOP_PX) {
-            touchDragged = true;
-        }
-    }, { passive: true });
-
-    sidebar.addEventListener('click', (event) => {
-        if (!touchDragged) return;
-        touchDragged = false;          // one click per gesture; never latch
-        event.preventDefault();
-        event.stopPropagation();
-    }, true);
 
     // Close sidebar on nav button click (mobile only)
     document.querySelectorAll('.nav-button').forEach(btn => {
@@ -4605,149 +4479,10 @@ function initializeWatchlist() {
     console.log('Watchlist system initialized');
 }
 
-// The sidebar's page ids are coarser than the URL space: several distinct routes
-// share one page id (/audiobooks, /audiobooks/<asin>, /audiobooks/library, ...).
-// Comparing page ids in navigateToPage's early-return used to swallow "go home"
-// clicks from any sub-route, because the click looked like a no-op even though
-// the URL was different and the click handler had already preventDefaulted the
-// anchor. The guard now compares the resolved target path against the current
-// path (see _navGuardPath), so a nav item is a reliable way back to its
-// section's home page. The pointerdown/click double-fire is absorbed by the
-// _lastNavTarget echo token below, restoring the old synchronous no-op.
-function _navTargetPath(pageId, options = {}) {
-    if (pageId === 'dashboard') return '/';
-    if (pageId === 'artist-detail' && options.artistId) {
-        return buildArtistDetailPath(options.artistId, options.artistSource, options.artistName, options.focusAlbumId);
-    }
-    if (pageId === 'label-detail' && options.labelId) {
-        return buildLabelDetailPath(options.labelId, options.labelName);
-    }
-    return '/' + pageId;
-}
-
-// What the TanStack bridge actually navigates to for a pageId — the guard
-// must compare against this, not the fallback branch's pushState path. They
-// differ in one place: the bridge takes the dashboard to '/dashboard' (the
-// route manifest path) while the legacy fallback pushes '/'.
-function _navGuardPath(pageId, options = {}) {
-    if (pageId === 'dashboard') return '/dashboard';
-    return _navTargetPath(pageId, options);
-}
-
-function _normalizeNavPath(path) {
-    const stripped = window.SoulSyncURL?.strip(String(path || '')) ?? String(path || '');
-    const bare = stripped.split('?')[0].split('#')[0];
-    if (bare.length > 1 && bare.endsWith('/')) return bare.slice(0, -1);
-    return bare || '/';
-}
-
-// The sidebar fires navigateToPage twice per mouse click: pointerdown (for an
-// instant response) and click ~100-200ms later. The guard above compares
-// against window.location.pathname, which only changes once TanStack commits
-// the navigation — async — so without its own synchronous signal the
-// click-phase call would fire a second router.navigate to the same target
-// (double loaders, double history entries). This records the last target
-// synchronously; the echo honors it exactly once and stands down. History
-// traversals (Back/forward) bypass navigateToPage, so popstate clears it.
-let _lastNavTarget = null;
-let _lastNavAt = 0;
-// Just wider than the pointerdown->click gap (~150ms). A stale token can
-// swallow at most one legitimate click before it expires or is consumed,
-// so keep the window tight.
-const _NAV_ECHO_WINDOW_MS = 1000;
-
-function _noteNavTarget(target) {
-    _lastNavTarget = target;
-    _lastNavAt = Date.now();
-}
-
-function _isNavEcho(target) {
-    if (_lastNavTarget !== target) return false;
-    if (Date.now() - _lastNavAt > _NAV_ECHO_WINDOW_MS) {
-        _lastNavTarget = null;
-        return false;
-    }
-    _lastNavTarget = null;
-    return true;
-}
-
-window.addEventListener('popstate', () => { _lastNavTarget = null; });
-
+// Compatibility entry for classic scripts. All music navigation follows the
+// router, including startup, permissions, query changes and browser history.
 function navigateToPage(pageId, options = {}) {
-    navigationEpoch += 1;
-
-    const navTarget = _normalizeNavPath(_navGuardPath(pageId, options));
-    if (!options.forceReload
-        && (navTarget === _normalizeNavPath(window.location.pathname) || _isNavEcho(navTarget))) return;
-    _noteNavTarget(navTarget);
-
-    // Permission guard — redirect to home page if not allowed
-    if (!isPageAllowed(pageId)) {
-        const home = getProfileHomePage();
-        if (home !== currentPage && isPageAllowed(home)) {
-            navigateToPage(home, options);
-        }
-        return;
-    }
-
-    if (pageId === 'artist-detail' && !options.artistId) {
-        return false;
-    }
-    if (pageId === 'label-detail' && !options.labelId) {
-        return false;
-    }
-
-    const router = getWebRouter();
-    if (router && !options.skipRouteChange) {
-        notifyPageWillChange(pageId);
-        const route = router.routeManifest?.find((entry) => entry.pageId === pageId);
-        if (route?.kind === 'react') {
-            showReactHost(pageId);
-            setActivePageChrome(pageId);
-        } else if (route?.kind === 'legacy' && pageId !== 'artist-detail' && pageId !== 'label-detail') {
-            // Show legacy page immediately — don't wait for TanStack Router's async cycle
-            showLegacyPage(pageId);
-            setActivePageChrome(pageId);
-            _optimisticNavPageId = pageId;
-            // Defer data loading until the browser is idle, so the page paints AND
-            // becomes scrollable before heavy sync init (settings form wiring, etc.)
-            // runs. Falls back to a macrotask where requestIdleCallback is missing.
-            _scheduleHeavyInit(() => loadPageData(pageId));
-        }
-        return router.navigateToPage(pageId, {
-            replace: options.replace === true,
-            artistId: options.artistId,
-            artistSource: options.artistSource,
-            artistName: options.artistName,
-            focusAlbumId: options.focusAlbumId,
-            labelId: options.labelId,
-            labelName: options.labelName,
-        });
-    }
-
-    // Fallback path for initial bootstrap or environments without TanStack routing.
-    const route = router?.routeManifest?.find((entry) => entry.pageId === pageId);
-    notifyPageWillChange(pageId);
-    const legacyPageElement = document.getElementById(`${pageId}-page`);
-    if (route?.kind === 'react' || !legacyPageElement) {
-        showReactHost(pageId);
-        setActivePageChrome(pageId);
-    } else {
-        activatePage(pageId, { forceReload: options.forceReload === true });
-    }
-
-    if (!options.skipPushState) {
-        const urlPath = _navTargetPath(pageId, options);
-        if ((window.SoulSyncURL?.strip(window.location.pathname) ?? window.location.pathname) !== urlPath) {
-            if (options.replace === true) {
-                history.replaceState({ page: pageId }, '', urlPath);
-            } else {
-                history.pushState({ page: pageId }, '', urlPath);
-            }
-        }
-    }
-
-    return true;
+    return window.SoulSyncWebRouter?.navigateToPage(pageId, options) ?? false;
 }
 
 async function loadPageData(pageId) {
@@ -4763,40 +4498,6 @@ async function loadPageData(pageId) {
             cleanupBeatportContent();
         }
         switch (pageId) {
-            // No 'dashboard' case: React owns /dashboard — the whole bento
-            // grid — and loadPageData only runs for legacy-kind pages.
-            // loadDashboardData (and its three leaked intervals) is deleted;
-            // every card hydrates itself on mount.
-            // No 'sync' case: React owns /sync, and loadPageData only runs for
-            // legacy-kind pages, so this could never fire again.
-            // No 'search' case: React owns /search — BOTH panels, enhanced and
-            // basic — and loadPageData only runs for legacy-kind pages, so this
-            // could never fire again. search.js, which used to bind the basic
-            // panel, is deleted.
-            // No 'label-detail' case: React owns /label-detail, and loadPageData
-            // only runs for legacy-kind pages. The vanilla renderer it used to
-            // call (label-detail.js) is deleted.
-            // No 'active-downloads' case: React owns /active-downloads, and
-            // loadPageData only runs for legacy-kind pages. The vanilla page
-            // it used to call lives in pages-extra.js and is deleted.
-            // No 'library' case: React owns /library, and loadPageData only runs
-            // for legacy-kind pages. resolvePageId() returns null for a React
-            // path and #library-page no longer exists, so neither route into
-            // here can reach it — and initializeLibraryPage is deleted.
-            case 'artist-detail':
-                // Artist detail page is entered through the route handoff and legacy navigator.
-                break;
-            case 'discover':
-                if (!discoverPageInitialized) {
-                    if (typeof loadDiscoverPage === 'function') loadDiscoverPage();
-                    discoverPageInitialized = true;
-                }
-                // Already initialized — DOM content persists, no reload needed
-                break;
-            // No 'playlist-explorer' case: React owns /playlist-explorer, and
-            // loadPageData only runs for legacy-kind pages. The vanilla page it
-            // used to call lived in pages-extra.js and is deleted, along with
-            // #playlist-explorer-page.
             case 'settings':
                 // Suppress auto-save while the form is being populated, so opening
                 // Settings no longer fires a spurious full save (4 POSTs + backend
@@ -4836,16 +4537,6 @@ async function loadPageData(pageId) {
                 } catch (e) { }
                 // Load comparisons
                 loadHydrabaseComparisons();
-                break;
-            // 'tools' is a React route now (P7). initializeToolsPage() wired the
-            // vanilla cards AND called switchRepairTab('jobs') + a 10s
-            // fetchAndUpdateDbStats interval — all of which write into ids and
-            // classes the React page renders, so leaving this case in would have
-            // it stomping React's own DOM on every visit.
-            // 'wishlist' is a React route now — navigateToPage shows the React
-            // host and never calls loadPageData for it.
-            case 'automations':
-                await loadAutomations();
                 break;
             case 'chat':
                 if (window.ChatPage) window.ChatPage.open();
@@ -5027,103 +4718,15 @@ async function loadPageData(pageId) {
 // APP BOOT
 // ===========================================
 
-/**
- * Hydrate the persisted download bubbles, then navigate to the landing page.
- *
- * Moved here from search.js when basic search was ported to React and that
- * file was deleted. It never had anything to do with search — it is the boot
- * routine, and init.js is where it is called from.
- */
+// Best-effort chrome hydration. It never chooses or activates a page.
 async function loadInitialData() {
     try {
-        const initialPath = (window.SoulSyncURL?.strip(window.location.pathname) ?? window.location.pathname);
-        const initialNavigationEpoch = navigationEpoch;
-
-        // Snapshot hydration is best-effort chrome — bubbles and the discover
-        // download bar. It must never decide whether the app navigates.
-        //
-        // `hydrateDiscoverDownloadsFromSnapshot` is published by the REACT
-        // bundle at module load (see -discover.use-download-bar.ts), unlike the
-        // two above it which live in shared-helpers.js. So when that bundle
-        // fails to arrive — blocked, 404, offline dev server — the bare call
-        // threw a ReferenceError that escaped to the catch below, skipping the
-        // navigateToPage() further down. The user got the shell with no page
-        // inside it at all. One absent feature must not cost the whole startup.
-        try {
-            await hydrateArtistBubblesFromSnapshot();
-            await hydrateSearchBubblesFromSnapshot();
-            // typeof on an undeclared identifier is safe; a bare call is not.
-            if (typeof hydrateDiscoverDownloadsFromSnapshot === 'function') {
-                await hydrateDiscoverDownloadsFromSnapshot();
-            } else {
-                console.warn('[init] discover download hydration unavailable — the React bundle did not load');
-            }
-        } catch (hydrationError) {
-            console.warn('[init] snapshot hydration failed; navigating anyway', hydrationError);
+        await hydrateArtistBubblesFromSnapshot();
+        await hydrateSearchBubblesFromSnapshot();
+        if (typeof hydrateDiscoverDownloadsFromSnapshot === 'function') {
+            await hydrateDiscoverDownloadsFromSnapshot();
         }
-
-        // Navigate to user's home page (or dashboard for admin)
-        const homePage = getProfileHomePage();
-        const urlPage = _getPageFromPath();
-        let targetPage = (urlPage && urlPage !== 'dashboard' && isPageAllowed(urlPage))
-            ? urlPage
-            : homePage;
-
-        // A real navigation during startup means abandon it — whatever the user
-        // asked for wins, and it has already activated its own page.
-        if (navigationEpoch !== initialNavigationEpoch) {
-            return;
-        }
-
-        // The pathname changing is NOT the same thing. React's root route
-        // redirects "/" to the profile's home path in beforeLoad (see
-        // routes/index.tsx), which rewrites location.pathname while this async
-        // function is still mid-flight. Treating that as "the user navigated
-        // away" and returning meant showReactHost() below never ran: the URL
-        // read /dashboard while the React host was never activated, so the page
-        // was blank until you navigated by hand. Desktop wins that race and
-        // never sees it; a phone is slow enough to lose it. A redirect only
-        // answers the question startup was already asking, so adopt it.
-        if ((window.SoulSyncURL?.strip(window.location.pathname) ?? window.location.pathname) !== initialPath) {
-            const redirectedPage = _getPageFromPath();
-            if (redirectedPage && isPageAllowed(redirectedPage)) {
-                targetPage = redirectedPage;
-            }
-        }
-
-        // a video page as home: opening the bare address lands there. the
-        // music boot below still runs underneath, like any side switch.
-        const videoHome = profileVideoHomePage();
-        if (videoHome && PF_BOOT_PATH === '/' && typeof window._switchAppSide === 'function') {
-            const videoNav = document.querySelector(`.video-nav .nav-button[data-video-page="${videoHome}"]`);
-            if (videoNav) {
-                document.querySelectorAll('.video-nav .nav-button.active').forEach(b => b.classList.remove('active'));
-                videoNav.classList.add('active');
-                window._switchAppSide('video');
-            }
-        }
-
-        if (targetPage === 'artist-detail') {
-            const artistRoute = typeof parseArtistDetailPath === 'function' ? parseArtistDetailPath() : null;
-            if (artistRoute && typeof navigateToArtistDetail === 'function') {
-                navigateToArtistDetail(artistRoute.artistId, artistRoute.name || '', artistRoute.source);
-            }
-            return;
-        }
-
-        // Always apply the target page to the legacy shell chrome.
-        const router = getWebRouter();
-        const route = router?.routeManifest?.find((entry) => entry.pageId === targetPage);
-
-        if (route?.kind === 'react') {
-            showReactHost(targetPage);
-            setActivePageChrome(targetPage);
-            // Keep nested react-tab URLs like /import/auto or /import/singles intact.
-            return;
-        }
-
-        navigateToPage(targetPage, { forceReload: true });
     } catch (error) {
-        console.error('Error loading initial data:', error);
+        console.warn('[init] snapshot hydration failed', error);
     }
 }

@@ -1,19 +1,9 @@
-/**
- * The route definition. Small, but not nothing: the guard is what stops a
- * profile without sync access from reaching the page, and it is easy to write
- * a route that renders correctly and guards nothing.
- */
+/** Sync's rendering contract. Shared permission coverage lives in router.test.tsx. */
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { SyncPage } from './-ui/sync-page';
 import { Route } from './route';
-
-vi.mock('@/platform/shell/route-guard', () => ({
-  guardPageAccess: vi.fn(),
-}));
-
-import { guardPageAccess } from '@/platform/shell/route-guard';
 
 describe('the sync route', () => {
   it('renders the page component', () => {
@@ -22,14 +12,6 @@ describe('the sync route', () => {
     // undefined on the route object itself. The build regenerating that tree
     // with a /sync entry is what proves the binding.
     expect(Route.options.component).toBe(SyncPage);
-  });
-
-  it('guards the page id — not some other page id', () => {
-    // Passing the wrong id here would guard the wrong permission and let a
-    // profile without sync access straight in.
-    const bridge = {} as never;
-    Route.options.beforeLoad?.({ context: { shell: { bridge } } } as never);
-    expect(guardPageAccess).toHaveBeenCalledWith(bridge, 'sync');
   });
 
   it('declares no loader — every panel fetches on mount', () => {

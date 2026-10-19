@@ -1,8 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
-import { useReactPageShell } from '@/platform/shell/route-controllers';
-
 import type { StashEntry, StemName, StudioFilters, StudioTrack } from '../-sample-studio.types';
 
 import {
@@ -24,7 +22,6 @@ import StemsPanel from './stems-panel';
 import { WaveformEditor } from './waveform-editor';
 
 export function SampleStudioPage() {
-  useReactPageShell('sample-studio');
   const queryClient = useQueryClient();
 
   const [query, setQuery] = useState('');

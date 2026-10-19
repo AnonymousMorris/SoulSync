@@ -1,5 +1,10 @@
 # WebUI Page Migration Overview
 
+> Historical migration plan, not the current route inventory. Most music pages
+> below have since migrated to React. Current ownership and navigation contracts
+> live in `src/platform/shell/route-manifest.ts` and [the WebUI README](../../README.md).
+> Music navigation is now router-owned for both React and legacy-rendered pages.
+
 Snapshot date: 2026-05-15
 
 ## Summary

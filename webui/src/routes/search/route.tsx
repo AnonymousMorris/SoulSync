@@ -1,7 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { guardPageAccess } from '@/platform/shell/route-guard';
-
 import { SearchPage } from './-ui/search-page';
 
 /**
@@ -13,8 +11,5 @@ import { SearchPage } from './-ui/search-page';
  * is a query.
  */
 export const Route = createFileRoute('/search')({
-  beforeLoad: ({ context }) => {
-    guardPageAccess(context.shell.bridge, 'search');
-  },
   component: SearchPage,
 });

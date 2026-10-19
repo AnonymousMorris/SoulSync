@@ -16,7 +16,7 @@ import {
 import type { ShellBridge } from '@/platform/shell/bridge';
 
 import { PageHeader } from '@/components/page-header';
-import { useReactPageShell, useShellStatus } from '@/platform/shell/route-controllers';
+import { useShellBridge, useShellStatus } from '@/platform/shell/route-controllers';
 
 import type {
   LastfmListeningImportStatus,
@@ -99,7 +99,7 @@ const ARTIST_DETAIL_SOURCE = 'library' as const;
 const STATS_DETAIL_QUERY_KEY = ['stats-listening-events'] as const;
 
 export function StatsPage() {
-  const bridge = useReactPageShell('stats');
+  const bridge = useShellBridge();
 
   const navigate = useNavigate({ from: Route.fullPath });
   const queryClient = useQueryClient();

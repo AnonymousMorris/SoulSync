@@ -1,7 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { guardPageAccess } from '@/platform/shell/route-guard';
-
 import { UnifiedDownloadsPage } from './-ui/unified-downloads-page';
 
 /**
@@ -16,8 +14,5 @@ export const Route = createFileRoute('/active-downloads')({
   validateSearch: (search: Record<string, unknown>): { media: 'music' | 'video' } => ({
     media: search.media === 'video' ? 'video' : 'music',
   }),
-  beforeLoad: ({ context }) => {
-    guardPageAccess(context.shell.bridge, 'active-downloads');
-  },
   component: UnifiedDownloadsPage,
 });

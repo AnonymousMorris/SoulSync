@@ -1,7 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { guardPageAccess } from '@/platform/shell/route-guard';
-
 import { WatchlistPage } from './-ui/watchlist-page';
 import {
   watchlistArtistsQueryOptions,
@@ -16,9 +14,6 @@ import { watchlistSearchSchema } from './-watchlist.types';
 
 export const Route = createFileRoute('/watchlist')({
   validateSearch: watchlistSearchSchema,
-  beforeLoad: ({ context }) => {
-    guardPageAccess(context.shell.bridge, 'watchlist');
-  },
   loaderDeps: ({ search }) => ({ tab: search.tab }),
   loader: async ({ context, deps }) => {
     const { profile } = context.shell;

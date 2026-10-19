@@ -1,7 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
 import { getProfileHomePath } from '@/platform/shell/bridge';
-import { LegacyRouteController } from '@/platform/shell/route-controllers';
 import { appURL } from '@/platform/url-base';
 
 export const Route = createFileRoute('/')({
@@ -17,9 +16,5 @@ export const Route = createFileRoute('/')({
 
     throw redirect({ href: appURL(getProfileHomePath(bridge)), replace: true });
   },
-  component: IndexRouteComponent,
+  component: () => null,
 });
-
-function IndexRouteComponent() {
-  return <LegacyRouteController pathname="/" />;
-}

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildArtistDetailPath,
+  buildLabelDetailPath,
+  buildShellPageHref,
   getShellRouteByPageId,
   legacyShellRoutes,
   normalizeShellPath,
   reactShellRoutes,
-  resolveLegacyShellPageFromPath,
   resolveShellNavPage,
   resolveShellPageFromPath,
   shellRouteManifest,
@@ -28,6 +30,19 @@ describe('shellRouteManifest', () => {
     expect(resolveShellPageFromPath('/')).toBeNull();
   });
 
+  it('strips a deployment prefix only once, even when it matches a page name', () => {
+    const meta = document.createElement('meta');
+    meta.name = 'soulsync-url-base';
+    meta.content = '/help';
+    document.head.append(meta);
+    try {
+      expect(resolveShellPageFromPath('/help/help')).toBe('help');
+      expect(resolveShellPageFromPath('/help/artist-detail/library/42')).toBe('artist-detail');
+    } finally {
+      meta.remove();
+    }
+  });
+
   it('normalizes trailing slashes before resolving', () => {
     expect(normalizeShellPath('/issues/')).toBe('/issues');
     expect(resolveShellPageFromPath('/issues/')).toBe('issues');
@@ -37,7 +52,6 @@ describe('shellRouteManifest', () => {
     expect(resolveShellPageFromPath('/import/album')).toBe('import');
     expect(resolveShellPageFromPath('/import/auto')).toBe('import');
     expect(resolveShellPageFromPath('/import/singles')).toBe('import');
-    expect(resolveLegacyShellPageFromPath('/import/album')).toBeNull();
   });
 
   it('keeps a route entry for every manifest page id', () => {
@@ -90,31 +104,50 @@ describe('shellRouteManifest', () => {
     ]);
     // Sync was the 13th and last big music page; nothing in the music nav is
     // legacy now. `settings` stands in as a route that genuinely still is.
-    expect(legacyShellRoutes.some((route) => route.pageId === 'dashboard')).toBe(false);
-    expect(legacyShellRoutes.some((route) => route.pageId === 'sync')).toBe(false);
-    expect(legacyShellRoutes.some((route) => route.pageId === 'settings')).toBe(true);
+    expect(legacyShellRoutes.map((route) => route.pageId)).toEqual([
+      'settings',
+      'help',
+      'hydrabase',
+      'chat',
+    ]);
   });
 
-  it('only resolves legacy page ids for legacy-owned paths', () => {
-    expect(resolveLegacyShellPageFromPath('/settings')).toBe('settings');
-    // React owns /sync now — resolving it as legacy would show the vanilla
-    // page underneath the React one.
-    expect(resolveLegacyShellPageFromPath('/sync')).toBeNull();
-    // React owns /tools and /dashboard now.
-    expect(resolveLegacyShellPageFromPath('/tools')).toBeNull();
-    expect(resolveLegacyShellPageFromPath('/dashboard')).toBeNull();
-    expect(resolveLegacyShellPageFromPath('/artist-detail')).toBeNull();
-    expect(resolveLegacyShellPageFromPath('/artist-detail/deezer/12345')).toBe('artist-detail');
-    expect(resolveLegacyShellPageFromPath('/issues')).toBeNull();
-    // React owns /search and /active-downloads now; resolving either as legacy
-    // would show the vanilla page underneath the React one.
-    expect(resolveLegacyShellPageFromPath('/search')).toBeNull();
-    expect(resolveLegacyShellPageFromPath('/active-downloads')).toBeNull();
-    expect(resolveLegacyShellPageFromPath('/does-not-exist')).toBeNull();
+  it('builds canonical URLs for every ordinary page', () => {
+    for (const route of shellRouteManifest) {
+      if (route.pageId === 'artist-detail' || route.pageId === 'label-detail') continue;
+      expect(buildShellPageHref(route.pageId)).toBe(route.path);
+    }
+    expect(buildShellPageHref('missing')).toBeNull();
+    expect(buildShellPageHref('artist-detail')).toBeNull();
+    expect(buildShellPageHref('label-detail')).toBeNull();
+  });
+
+  it('shares encoded detail URLs between native links and programmatic navigation', () => {
+    expect(buildArtistDetailPath('a/b', ' Bandcamp ', 'AC/DC', '12')).toBe(
+      '/artist-detail/bandcamp/a%2Fb?name=AC%2FDC&album=12',
+    );
+    expect(buildArtistDetailPath(42)).toBe('/artist-detail/library/42');
+    expect(buildLabelDetailPath('a/b', 'Warp Records')).toBe(
+      '/label-detail/a%2Fb?name=Warp%20Records',
+    );
+    expect(
+      buildShellPageHref('artist-detail', {
+        artistId: 42,
+        query: { custom: true },
+        artistName: '311',
+        focusAlbumId: 12,
+      }),
+    ).toBe('/artist-detail/library/42?custom=true&name=311&album=12');
+    expect(
+      buildShellPageHref('active-downloads', {
+        query: { media: 'video', page: 0, empty: '', omit: null, absent: undefined },
+      }),
+    ).toBe('/active-downloads?media=video&page=0&empty=');
   });
 
   it('maps contextual pages to the nav chrome they belong under', () => {
     expect(resolveShellNavPage('artist-detail')).toBe('library');
+    expect(resolveShellNavPage('label-detail')).toBe('watchlist');
     expect(resolveShellNavPage('stats')).toBe('stats');
   });
 });

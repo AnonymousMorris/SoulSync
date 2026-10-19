@@ -325,7 +325,9 @@ describe('import route', () => {
     expect(screen.getByRole('tab', { name: /History\s*1/ })).toBeInTheDocument();
     expect(screen.getByText(/next scan in \d+s/)).toBeInTheDocument();
     expect(history.location.pathname).toBe('/import');
-    expect(window.SoulSyncWebShellBridge?.showReactHost).toHaveBeenCalledWith('import');
+    expect(window.SoulSyncWebShellBridge?.activatePage).toHaveBeenCalledWith(
+      expect.objectContaining({ pageId: 'import', kind: 'react' }),
+    );
   });
 
   it('a finished import says what it did with each track', async () => {

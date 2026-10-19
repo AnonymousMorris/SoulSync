@@ -1,7 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { guardPageAccess } from '@/platform/shell/route-guard';
-
 import { DiscoverPage } from './-ui/discover-page';
 
 /**
@@ -12,8 +10,5 @@ import { DiscoverPage } from './-ui/discover-page';
  * either duplicate it or serialize it. The controllers all run on mount.
  */
 export const Route = createFileRoute('/discover')({
-  beforeLoad: ({ context }) => {
-    guardPageAccess(context.shell.bridge, 'discover');
-  },
   component: DiscoverPage,
 });
