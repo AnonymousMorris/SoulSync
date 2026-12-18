@@ -1,8 +1,10 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '@/test/msw';
+import { createTestQueryClient } from '@/test/query-client';
 
 import type { AlbumsToast } from './-discover.use-your-albums';
 
@@ -49,7 +51,12 @@ function stub({
 }
 
 function mount() {
-  return renderHook(() => useYourAlbums((t) => toasts.push(t)));
+  const client = createTestQueryClient();
+  return renderHook(() => useYourAlbums((t) => toasts.push(t)), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 beforeEach(() => {

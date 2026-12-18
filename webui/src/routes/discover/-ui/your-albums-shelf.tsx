@@ -32,11 +32,13 @@ export interface YourAlbum {
 
 export interface YourAlbumsShelfProps {
   albums: YourAlbum[];
-  /** The unfiltered total, which drives the pager. */
+  /** The number of matches across pages, which drives the pager. */
   total: number;
+  visible?: boolean;
   page: number;
   loaded: boolean;
   loading?: boolean;
+  message?: string;
   subtitle: string;
   query: string;
   status: string;
@@ -72,9 +74,11 @@ const SORT_OPTIONS = [
 export function YourAlbumsShelf({
   albums,
   total,
+  visible,
   page,
   loaded,
   loading,
+  message,
   subtitle,
   query,
   status,
@@ -98,10 +102,8 @@ export function YourAlbumsShelf({
       id="your-albums-section"
       title="Your Albums"
       subtitle={subtitle}
-      // The TOTAL, not the current page/filter: a filter that matches nothing
-      // must not hide the whole section — the vanilla keeps it and puts
-      // "No albums found" in the grid (1457-1459).
       count={total}
+      visible={visible}
       loaded={loaded}
       actions={
         <>
@@ -189,10 +191,10 @@ export function YourAlbumsShelf({
       </div>
 
       <div className="discover-grid" id="your-albums-grid">
-        {loading ? (
+        {loading || message ? (
           <div className="discover-loading">
-            <div className="loading-spinner" />
-            <p>Loading your albums...</p>
+            {loading && <div className="loading-spinner" />}
+            <p>{message ?? 'Loading your albums...'}</p>
           </div>
         ) : albums.length === 0 ? (
           <div className="spotify-library-empty">

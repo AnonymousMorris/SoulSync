@@ -7,7 +7,7 @@ import { browserSafeImageUrl } from '@/platform/artwork-thumb';
 import type { InboxItem, InboxView } from '../-discover.inbox';
 import type { RecentAlbum } from '../-discover.recent-releases';
 
-import { dismissAllInbox, fetchInbox, setInboxState } from '../-discover.api';
+import { dismissAllInbox, setInboxState } from '../-discover.api';
 import {
   INBOX_EMPTY,
   INBOX_PREVIEW,
@@ -17,6 +17,8 @@ import {
   isRelease,
   unansweredLine,
 } from '../-discover.inbox';
+import { useProfileScope } from '../-discover.profile-scope';
+import { inboxQueryOptions } from '../-discover.queries';
 
 /**
  * The inbox on the Discover page: what's new since you looked (releases from
@@ -61,9 +63,10 @@ export function DiscoveryInbox({
   const queryClient = useQueryClient();
   const [view, setView] = useState<InboxView>('new');
   const [expanded, setExpanded] = useState(false);
+  const profileId = useProfileScope();
   const query = useQuery({
-    queryKey: ['discover', 'inbox', view] as const,
-    queryFn: () => fetchInbox(view),
+    ...inboxQueryOptions(profileId, view),
+    staleTime: 0,
     // a background refresh is running: look again shortly for what it found
     refetchInterval: (q) => (q.state.data?.refreshing ? 4000 : false),
     retry: false,

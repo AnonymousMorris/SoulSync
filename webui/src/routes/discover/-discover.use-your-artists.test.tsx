@@ -8,6 +8,7 @@ import { createTestQueryClient } from '@/test/query-client';
 
 import type { ArtistsToast } from './-discover.use-your-artists';
 
+import { discoverQueryOptions } from './-discover.queries';
 import { useYourArtists } from './-discover.use-your-artists';
 
 let toasts: ArtistsToast[] = [];
@@ -174,7 +175,9 @@ describe('useYourArtists — refresh', () => {
       message: 'Found 2 artists from your services',
       level: 'success',
     });
-    expect(client.getQueryData(['discover', 'your-artists'])).toMatchObject({ total: 2 });
+    expect(client.getQueryData(discoverQueryOptions(null, 'your-artists').queryKey)).toMatchObject({
+      total: 2,
+    });
   });
 
   it('DIVERGENCE 1: giving up re-enables the button', async () => {
@@ -231,7 +234,8 @@ describe('useYourArtists — the View All modal', () => {
     act(() => result.current.browse.closeModal());
     act(() => result.current.browse.openModal());
     expect(result.current.browse.state).toEqual({ page: 1, source: '', sort: 'name', search: '' });
-    expect(result.current.browse.total).toBeNull();
+    // Cached rows stay visible while the default filters refresh.
+    expect(result.current.browse.total).toBe(61);
     await waitFor(() => expect(allQueries.at(-1)).not.toContain('source='));
   });
 
@@ -272,19 +276,20 @@ describe('useYourArtists — info modal + watch toggle', () => {
     await waitFor(() => expect(result.current.info.phase).toBe('error'));
   });
 
-  it('adds with name+source, then REMOVES on the next toggle via the override', async () => {
-    const { result } = mount();
+  it('patches the shared shelf cache and uses it for the next watch toggle', async () => {
+    const { result, client } = mount();
+    const key = discoverQueryOptions(null, 'your-artists').queryKey;
+    client.setQueryData(key, { success: true, artists: [{ ...pool, on_watchlist: false }] });
     await act(() => result.current.info.toggleWatch(pool));
     expect(watchPosts).toEqual([
       { url: 'add', body: { artist_id: 'sp1', artist_name: 'Aphex Twin', source: 'spotify' } },
     ]);
     expect(toasts.at(-1)).toEqual({ message: 'Added Aphex Twin to watchlist', level: 'success' });
-    // _syncYaCardWatchlist: every card showing pool 7 now reads watched.
-    expect(result.current.watchOverrides['7']).toBe(1);
-    // The SECOND toggle consults the override, not the stale pool flag.
+    expect(client.getQueryData(key)?.artists?.[0].on_watchlist).toBe(true);
+    // The second toggle consults the cache, not the stale event payload.
     await act(() => result.current.info.toggleWatch(pool));
     expect(watchPosts.at(-1)).toEqual({ url: 'remove', body: { artist_id: 'sp1' } });
     expect(toasts.at(-1)).toEqual({ message: 'Removed Aphex Twin from watchlist', level: 'info' });
-    expect(result.current.watchOverrides['7']).toBe(0);
+    expect(client.getQueryData(key)?.artists?.[0].on_watchlist).toBe(false);
   });
 });
