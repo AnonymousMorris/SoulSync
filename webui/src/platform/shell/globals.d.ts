@@ -5,6 +5,7 @@ import type {
 import type { IssueDomainBridge } from '@/routes/issues/-issues.types';
 
 import type { ShellProfileContext, ShellRouteDefinition, ShellPageId } from './bridge';
+import type { ShellNavigationOptions } from './route-manifest';
 
 declare global {
   interface Window {
@@ -627,7 +628,6 @@ declare global {
       artistId: string | number,
       artistName: string,
       sourceOverride?: string | null,
-      options?: { skipRouteChange?: boolean },
     ) => void;
     playLibraryTrack?: (
       track: Record<string, unknown>,
@@ -684,58 +684,26 @@ declare global {
      *  (canvas particles / header worker orbs), same applier contract. */
     applyParticlesSetting?: (enabled: boolean) => void;
     applyWorkerOrbsSetting?: (enabled: boolean) => void;
-    /** init.js:3256 — THE cross-page navigation entry: permission guard,
-     *  sidebar chrome (setActivePageChrome), currentPage bookkeeping, then
-     *  the router. React components navigating BETWEEN pages must call
-     *  this, not the raw SoulSyncWebRouter bridge below — the bridge moves
-     *  the URL but leaves the sidebar marking the old page. */
+    /** Compatibility entry for classic scripts and cross-page actions.
+     *  Navigation, permissions and committed-page activation belong to the router. */
     navigateToPage?: (
       pageId: string,
       options?: Record<string, unknown>,
     ) => boolean | Promise<boolean> | void;
     SoulSyncWebRouter?: {
-      routeManifest: ShellRouteDefinition[];
-      getCurrentPath: () => string;
-      resolvePageId: (pathname: string) => ShellPageId | null;
-      navigateToPage: (
-        pageId: ShellPageId,
-        options?: {
-          replace?: boolean;
-          /** query params appended to the manifest path (e.g. ?media=video). */
-          query?: Record<string, string | number | boolean | null | undefined>;
-          artistId?: string | number;
-          artistSource?: string | null;
-          artistName?: string;
-          focusAlbumId?: string | number;
-          labelId?: string | number;
-          labelName?: string;
-        },
-      ) => Promise<boolean>;
+      navigateToPage: (pageId: string, options?: ShellNavigationOptions) => Promise<boolean>;
     };
     SoulSyncWebShellBridge?: {
       getCurrentProfileContext: () => ShellProfileContext | null;
       isPageAllowed: (pageId: ShellPageId) => boolean;
       getProfileHomePage: () => ShellPageId;
-      resolveLegacyPath: (pathname: string) => ShellPageId | null;
-      setActivePageChrome: (pageId: ShellPageId) => void;
-      activateLegacyPath: (pathname: string) => void;
+      activatePage: (route: ShellRouteDefinition) => void | (() => void);
       navigateToArtistDetail: (
         artistId: string | number,
         artistName: string,
         sourceOverride?: string | null,
-        options?: {
-          skipRouteChange?: boolean;
-        },
       ) => void;
-      navigateToLabelDetail: (
-        labelId: string,
-        labelName: string,
-        options?: {
-          skipRouteChange?: boolean;
-        },
-      ) => void;
-      cancelSimilarArtistsLoad: () => void;
-      showReactHost: (pageId: ShellPageId) => void;
+      navigateToLabelDetail: (labelId: string, labelName: string) => void;
       playLibraryTrack: (
         track: {
           id: string | number;

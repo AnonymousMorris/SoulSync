@@ -55,40 +55,35 @@ function capture(
   return seen;
 }
 
-describe('the section reader returns an OUTCOME, not just data', () => {
-  // The whole point of the rework: the vanilla renders its EMPTY copy for
-  // `success: false` but its ERROR copy (plus a toast on most sections) when
-  // the request actually throws. Collapsing both into "empty" — which the old
-  // shelf() did — loses one of those states entirely.
-
-  it('reports an error outcome on a network failure', async () => {
+describe('section readers preserve empty answers and transport failures', () => {
+  it('rejects on a network failure', async () => {
     server.use(http.get('/api/discover/deep-cuts', () => HttpResponse.error()));
-    const outcome = await fetchDeepCuts();
-    expect(outcome.kind).toBe('error');
+    await expect(fetchDeepCuts()).rejects.toThrow();
   });
 
-  it('reports an error outcome on a 500', async () => {
+  it('rejects on a 500', async () => {
     server.use(
       http.get(
         '/api/discover/personalized/popular-picks',
         () => new HttpResponse(null, { status: 500 }),
       ),
+      http.get(
+        '/api/discover/personalized/daily-mixes',
+        () => new HttpResponse(null, { status: 500 }),
+      ),
     );
-    expect((await fetchPopularPicks()).kind).toBe('error');
-    expect((await fetchDailyMixes()).kind).toBe('error');
+    await expect(fetchPopularPicks()).rejects.toThrow();
+    await expect(fetchDailyMixes()).rejects.toThrow();
   });
 
-  it('reports OK — not error — for an explicit success:false', async () => {
+  it('preserves an explicit success:false as an empty answer', async () => {
     // This is an empty state in the vanilla, so the api layer must not
     // mislabel it as a failure. resolveSection makes the empty/error call.
     server.use(
       http.get('/api/discover/deep-cuts', () => HttpResponse.json({ success: false, tracks: [] })),
     );
     const outcome = await fetchDeepCuts();
-    expect(outcome.kind).toBe('ok');
-    expect(
-      isSuccess(outcome.kind === 'ok' ? (outcome.data as Record<string, unknown>) : null),
-    ).toBe(false);
+    expect(isSuccess(outcome)).toBe(false);
   });
 
   it('hands back the raw payload on success', async () => {
@@ -98,13 +93,12 @@ describe('the section reader returns an OUTCOME, not just data', () => {
       ),
     );
     const outcome = await fetchDeepCuts();
-    expect(outcome.kind).toBe('ok');
-    expect(outcome.kind === 'ok' && (outcome.data as { tracks: unknown[] }).tracks).toHaveLength(1);
+    expect(outcome.tracks).toHaveLength(1);
   });
 
-  it('never throws, whatever the server does', async () => {
+  it('leaves failure ownership with the query observer', async () => {
     server.use(http.get('/api/discover/label-explorer', () => HttpResponse.error()));
-    await expect(fetchLabelExplorer()).resolves.toMatchObject({ kind: 'error' });
+    await expect(fetchLabelExplorer()).rejects.toThrow();
   });
 });
 
@@ -311,7 +305,7 @@ describe('the inbox', () => {
 });
 
 describe('on repeat, blends and flow', () => {
-  it('reads the for-you mixes as an outcome and flow as a plain answer', async () => {
+  it('reads for-you mixes and flow as plain answers', async () => {
     server.use(
       http.get('*/api/discover/for-you', () =>
         HttpResponse.json({ success: true, mixes: [{ key: 'on_repeat' }] }),
@@ -321,21 +315,20 @@ describe('on repeat, blends and flow', () => {
       ),
     );
     const out = await fetchForYouMixes();
-    expect(out.kind === 'ok' && (out.data.mixes as unknown[])).toHaveLength(1);
+    expect(out.mixes).toHaveLength(1);
     expect((await fetchFlow()).tracks).toHaveLength(1);
   });
 });
 
 describe('moods', () => {
-  it('reads the mood mixes as a section outcome', async () => {
+  it('reads the mood mixes as a plain answer', async () => {
     server.use(
       http.get('*/api/discover/moods', () =>
         HttpResponse.json({ success: true, mixes: [{ key: 'mood_chill' }] }),
       ),
     );
     const out = await fetchMoodMixes();
-    expect(out.kind).toBe('ok');
-    expect(out.kind === 'ok' && (out.data.mixes as unknown[])).toHaveLength(1);
+    expect(out.mixes).toHaveLength(1);
   });
 });
 

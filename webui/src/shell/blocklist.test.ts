@@ -171,6 +171,8 @@ describe('the window contract', () => {
       '_updateSidebarLibraryBreadcrumb',
       'blockFromSearch',
       'bootSidebarWeather',
+      'buildArtistDetailPath',
+      'buildLabelDetailPath',
       'clearArtistDetailPageState',
       'closeBlocklistModal',
       'closeDownloadOriginsModal',

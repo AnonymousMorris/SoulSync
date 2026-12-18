@@ -452,11 +452,7 @@ describe('issues route survives a backend outage', () => {
 
     const { router } = renderIssuesRoute(['/issues']);
 
-    // Positive proof the PAGE component mounted — useReactPageShell calls this
-    // on mount, so it cannot pass while the error component is showing instead.
-    await waitFor(() =>
-      expect(window.SoulSyncWebShellBridge!.showReactHost).toHaveBeenCalledWith('issues'),
-    );
+    await screen.findByTestId('issues-board');
     expect(screen.queryByText('Something went wrong')).toBeNull();
     expect(router.state.location.pathname).toBe('/issues');
   });

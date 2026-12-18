@@ -1,7 +1,6 @@
 import { Outlet } from '@tanstack/react-router';
 
 import { MediaPlayerBar } from '@/components/media-player-bar/media-player-bar';
-import { useReactPageShell } from '@/platform/shell/route-controllers';
 
 import { usePodcastContext } from './podcast-context';
 import styles from './podcasts-page.module.css';
@@ -14,7 +13,6 @@ import styles from './podcasts-page.module.css';
  * The provider itself lives in route.tsx so it can wrap this component.
  */
 export function PodcastsLayout() {
-  useReactPageShell('podcasts');
   const { activePlayback, handleTogglePlay, closePlayer, updateProgress } = usePodcastContext();
 
   return (

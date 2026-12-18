@@ -8,7 +8,7 @@ import { getProfileHomePath } from './bridge';
 import { getShellRouteByPageId } from './route-manifest';
 
 /**
- * The permission gate every React route runs in beforeLoad.
+ * The root route's permission gate, before any music page's child loaders.
  *
  * A denied page bounces to the profile's home page. In production a profile's
  * home is always allowed, so the bounce terminates. But if the home path IS

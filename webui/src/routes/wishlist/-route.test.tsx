@@ -621,11 +621,7 @@ describe('wishlist route survives a backend outage', () => {
 
     const { router } = renderRoute(['/wishlist']);
 
-    // Positive proof the PAGE component mounted — useReactPageShell calls this
-    // on mount, so it cannot pass while the error component is showing instead.
-    await waitFor(() =>
-      expect(window.SoulSyncWebShellBridge!.showReactHost).toHaveBeenCalledWith('wishlist'),
-    );
+    await screen.findByRole('heading', { name: 'Wishlist' });
     expect(screen.queryByText('Something went wrong')).toBeNull();
     expect(router.state.location.pathname).toBe('/wishlist');
   });

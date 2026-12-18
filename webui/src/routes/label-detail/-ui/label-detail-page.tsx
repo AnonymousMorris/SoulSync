@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { useReactPageShell } from '@/platform/shell/route-controllers';
-
 import type { LabelFilter, LabelRelease, LabelSort } from '../-label-detail.types';
 
 import { setLabelBacklog, setLabelWatched } from '../-label-detail.api';
@@ -20,8 +18,6 @@ import { LabelReleaseCard } from './label-release-card';
 import { LabelToolbar } from './label-toolbar';
 
 export function LabelDetailPage({ labelId, labelName }: { labelId: string; labelName: string }) {
-  useReactPageShell('label-detail');
-
   const catalog = useLabelCatalog(labelId, labelName);
   const { resolved, observe } = useLabelCovers(labelId);
 
@@ -121,8 +117,6 @@ export function LabelDetailPage({ labelId, labelName }: { labelId: string; label
             // history.back() is unreliable through the SPA router, which is why
             // navigateToLabelDetail records where you came from.
             const returnTo = window._labelDetailReturnTo || 'search';
-            // the sidebar-aware entry; the raw bridge would leave the sidebar
-            // marking Label Detail after going back
             void window.navigateToPage?.(returnTo);
           }}
         >

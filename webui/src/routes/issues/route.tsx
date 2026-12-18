@@ -1,7 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { guardPageAccess } from '@/platform/shell/route-guard';
-
 import {
   issueCountsQueryOptions,
   issueDetailQueryOptions,
@@ -12,9 +10,6 @@ import { IssuesPage } from './-ui/issues-page';
 
 export const Route = createFileRoute('/issues')({
   validateSearch: issueSearchSchema,
-  beforeLoad: ({ context }) => {
-    guardPageAccess(context.shell.bridge, 'issues');
-  },
   loaderDeps: ({ search }) => ({
     status: search.status,
     category: search.category,

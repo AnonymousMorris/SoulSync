@@ -21,18 +21,12 @@ const ABOVE_FOLD = [
 /** Endpoints only the below-the-fold tier hits. */
 const BELOW_FOLD = [
   '/api/discover/genre-explorer',
-  '/api/discover/personalized/popular-picks',
-  '/api/discover/personalized/hidden-gems',
-  '/api/discover/personalized/discovery-shuffle',
-  '/api/discover/personalized/listening-mix',
   '/api/discover/genre-new-releases',
   '/api/discover/seasonal/current',
   '/api/discover/undiscovered-albums',
   '/api/discover/label-explorer',
-  '/api/discover/your-albums',
   '/api/discover/your-artists',
   '/api/discover/deep-cuts',
-  '/api/discover/decades/available',
 ];
 
 let hits: string[] = [];
@@ -141,8 +135,7 @@ describe('the load tiering', () => {
     // importing it. Without this, removing `discoverLimiter.run` from
     // shelfQuery passes the whole suite — it did, until this test existed.
     //
-    // Tier 1 alone is 11 queries. Unlimited, all 11 land on Flask together,
-    // which is the contention the vanilla's pool was added to prevent.
+    // Even after releasing the first tier, the request budget stays bounded.
     let inFlight = 0;
     let peak = 0;
     const hold: (() => void)[] = [];
@@ -190,19 +183,6 @@ describe('the load tiering', () => {
     expect(hits.length).toBe(afterFirst);
   });
 
-  it('counts the listening mix toward the Your Mixes shelf', async () => {
-    // your-mixes-section is a REGISTRY fed by several loaders via
-    // _upsertMixCard, not a single endpoint. Omitting listening_mix — as an
-    // earlier draft did — hides the shelf for anyone whose only mix is that one.
-    server.use(
-      http.get('/api/discover/personalized/listening-mix', () =>
-        HttpResponse.json({ success: true, tracks: [{ track_name: 'Xtal' }] }),
-      ),
-    );
-    const { result } = render();
-    await waitFor(() => expect(result.current.hasContent('your-mixes-section')).toBe(true));
-  });
-
   it('survives every endpoint failing', async () => {
     server.use(
       ...[...ABOVE_FOLD, ...BELOW_FOLD].map((p) => http.get(p, () => HttpResponse.error())),
@@ -219,7 +199,7 @@ describe('hasContent drives which sections render', () => {
     await waitFor(() => expect(result.current.aboveFoldSettled).toBe(true));
     expect(result.current.hasContent('cache-genre-explorer')).toBe(false);
     expect(result.current.hasContent('listening-recs-section')).toBe(false);
-    expect(result.current.hasContent('your-albums-section')).toBe(false);
+    await waitFor(() => expect(result.current.hasContent('your-artists-section')).toBe(false));
   });
 
   it('KEEPS an empty-state section visible so its message can show', async () => {
@@ -230,7 +210,7 @@ describe('hasContent drives which sections render', () => {
     await waitFor(() => expect(result.current.aboveFoldSettled).toBe(true));
     expect(result.current.hasContent('recent-releases')).toBe(true);
     // ...while an opted-in section next to it still vanishes.
-    expect(result.current.hasContent('your-albums-section')).toBe(false);
+    await waitFor(() => expect(result.current.hasContent('your-artists-section')).toBe(false));
   });
 
   it('always renders the dial, which is a control rather than a shelf', async () => {
@@ -253,18 +233,6 @@ describe('hasContent drives which sections render', () => {
     await waitFor(() => expect(result.current.hasContent('listening-recs-section')).toBe(true));
   });
 
-  it('treats the your-mixes shelf as present if ANY of its three sources has rows', async () => {
-    // It is one section fed by three endpoints; requiring all three would hide
-    // it whenever one happened to be empty.
-    server.use(
-      http.get('/api/discover/personalized/hidden-gems', () =>
-        HttpResponse.json({ success: true, tracks: [{ track_name: 'A' }] }),
-      ),
-    );
-    const { result } = render();
-    await waitFor(() => expect(result.current.hasContent('your-mixes-section')).toBe(true));
-  });
-
   it('loads the dial value, which the vanilla put above the fold', async () => {
     // hasContent('adv-wave') is always true, so the dial always renders — which
     // means its saved value has to be fetched or it renders at a default and
@@ -275,16 +243,10 @@ describe('hasContent drives which sections render', () => {
       ),
     );
     const { result } = render();
-    // The dial rides the OUTCOME shape like every other section — the raw
-    // payload leaking through here is exactly what hid seven sections in the
-    // first live smoke test.
+    // Queries contain the same raw payload that interactions read and update.
     await waitFor(() =>
       expect(
-        (
-          result.current.sections.adventurousness.data as
-            | { kind?: string; data?: { value?: number } }
-            | undefined
-        )?.data?.value,
+        (result.current.sections.adventurousness.data as { value?: number } | undefined)?.value,
       ).toBe(0.42),
     );
   });
@@ -300,11 +262,7 @@ describe('hasContent drives which sections render', () => {
     const { result } = render();
     await waitFor(() => expect(result.current.aboveFoldSettled).toBe(true));
     expect(
-      (
-        result.current.sections.adventurousness.data as
-          | { kind?: string; data?: { value?: number } }
-          | undefined
-      )?.data?.value,
+      (result.current.sections.adventurousness.data as { value?: number } | undefined)?.value,
     ).toBe(0);
   });
 

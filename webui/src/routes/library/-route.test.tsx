@@ -72,9 +72,9 @@ describe('library route (live)', () => {
   it('renders the React page instead of handing /library to vanilla', async () => {
     renderRoute();
     await screen.findByText('Aphex Twin');
-    // The vanilla page must not activate underneath — two live library pages
-    // would fight over #library-artists-grid and the downloads section.
-    expect(window.SoulSyncWebShellBridge!.activateLegacyPath).not.toHaveBeenCalledWith('/library');
+    expect(window.SoulSyncWebShellBridge!.activatePage).toHaveBeenCalledWith(
+      expect.objectContaining({ pageId: 'library', kind: 'react' }),
+    );
   });
 
   it('loads the artists through the route loader', async () => {

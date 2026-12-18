@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { useProfile, useReactPageShell } from '@/platform/shell/route-controllers';
+import { useProfile } from '@/platform/shell/route-controllers';
+import { buildArtistDetailPath } from '@/platform/shell/route-manifest';
 
 import type { LibraryAlbum, LibraryArtist, LibraryArtistsResponse } from '../-library.types';
 
@@ -124,7 +125,7 @@ function UnmatchedImportsBanner() {
           they belong to. Open the artist and use Re-identify on a track to put it back.
         </span>
       </div>
-      <a className="library-unmatched-btn" href={`/artist-detail/library/${data.artist_id}`}>
+      <a className="library-unmatched-btn" href={buildArtistDetailPath(data.artist_id)}>
         Show them
       </a>
     </div>
@@ -132,8 +133,6 @@ function UnmatchedImportsBanner() {
 }
 
 export function LibraryPage() {
-  useReactPageShell('library');
-
   const { profileId } = useProfile();
   useLibraryChanged();
   const search = Route.useSearch();
@@ -636,7 +635,7 @@ export function LibraryPage() {
                 album={album}
                 index={i}
                 // `album` is what the artist page opens and scrolls to.
-                href={`/artist-detail/library/${album.artist_id}?album=${album.id}`}
+                href={buildArtistDetailPath(album.artist_id, 'library', null, album.id)}
                 onPlay={() => void playAlbum(album)}
                 playPending={playing.has(String(album.id))}
               />
@@ -650,7 +649,7 @@ export function LibraryPage() {
                 artist={artist}
                 index={i}
                 musicSource={window.currentMusicSourceName}
-                href={`/artist-detail/library/${artist.id}`}
+                href={buildArtistDetailPath(artist.id)}
                 onToggleWatch={() => watchArtist.mutate(artist)}
                 watchPending={watching.has(String(artist.id))}
                 onPlay={() => void playArtistTopTracks(artist)}

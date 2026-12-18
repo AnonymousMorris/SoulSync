@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 
-import { useProfile, useReactPageShell } from '@/platform/shell/route-controllers';
+import { useProfile } from '@/platform/shell/route-controllers';
 import { clearAudiobookWishlist } from '@/routes/audiobooks/-audiobooks.api';
 
 import type {
@@ -54,8 +54,6 @@ function groupTrackIds(group: WishlistArtistGroup): string[] {
 }
 
 export function WishlistPage() {
-  useReactPageShell('wishlist');
-
   const { profileId } = useProfile();
   const search = Route.useSearch();
   const media = search.media;

@@ -1,33 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { LegacyRouteController } from '@/platform/shell/route-controllers';
-import { guardPageAccess } from '@/platform/shell/route-guard';
-import { getShellRouteByPageId } from '@/platform/shell/route-manifest';
-
 import { automationsListQueryOptions, automationsMasterQueryOptions } from './-automations.api';
 import { automationsSearchSchema } from './-automations.types';
 import { AutomationsPage } from './-ui/automations-page';
 
-/**
- * Whether the shell has handed /automations over to React yet.
- *
- * The route file exists (and is tested) before the React page reaches parity.
- * Without this check TanStack would match /automations regardless of the
- * manifest and the vanilla page and the React host would both activate.
- * Delete this indirection once the vanilla automations page is gone.
- */
-function isReactOwned(): boolean {
-  return getShellRouteByPageId('automations')?.kind === 'react';
-}
-
 export const Route = createFileRoute('/automations')({
   validateSearch: automationsSearchSchema,
-  beforeLoad: ({ context }) => {
-    guardPageAccess(context.shell.bridge, 'automations');
-  },
   loader: async ({ context }) => {
-    if (!isReactOwned()) return;
-
     const { profile } = context.shell;
     const { queryClient } = context;
 
@@ -45,12 +24,5 @@ export const Route = createFileRoute('/automations')({
       queryClient.ensureQueryData(automationsMasterQueryOptions()),
     ]);
   },
-  component: AutomationsRouteComponent,
+  component: AutomationsPage,
 });
-
-function AutomationsRouteComponent() {
-  if (!isReactOwned()) {
-    return <LegacyRouteController pathname="/automations" />;
-  }
-  return <AutomationsPage />;
-}

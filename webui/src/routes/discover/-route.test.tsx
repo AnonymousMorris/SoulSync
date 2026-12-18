@@ -113,7 +113,9 @@ describe('discover route (live)', () => {
     renderRoute();
     // The hero is above the fold and unmistakably this page's.
     await screen.findByText('Hero Artist');
-    expect(window.SoulSyncWebShellBridge!.activateLegacyPath).not.toHaveBeenCalledWith('/discover');
+    expect(window.SoulSyncWebShellBridge!.activatePage).toHaveBeenCalledWith(
+      expect.objectContaining({ pageId: 'discover', kind: 'react' }),
+    );
   });
 
   it('renders the Artist Map hub and the always-visible controls on empty data', async () => {

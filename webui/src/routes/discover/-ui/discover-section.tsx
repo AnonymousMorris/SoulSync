@@ -25,6 +25,8 @@ export interface DiscoverSectionProps {
   actions?: React.ReactNode;
   /** How many items the section has, which is what decides hide vs empty state. */
   count: number;
+  /** A controller may keep a rebuilding/error state visible without inventing rows. */
+  visible?: boolean;
   /**
    * Whether this section's data has finished loading.
    *
@@ -57,12 +59,13 @@ export function DiscoverSection({
   subtitle,
   actions,
   count,
+  visible,
   loaded,
   domId,
   emptyMessage,
   children,
 }: DiscoverSectionProps) {
-  if (!isSectionVisible(id, count > 0, loaded)) return null;
+  if (!(visible ?? isSectionVisible(id, count > 0, loaded))) return null;
 
   const policy = SECTION_EMPTY_POLICY[id];
   // `loaded` is NOT re-checked here, and does not need to be: reaching this line

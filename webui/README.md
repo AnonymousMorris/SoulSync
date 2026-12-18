@@ -1,144 +1,106 @@
-# WebUI Hybrid Rendering
+# WebUI architecture
 
-SoulSync's web UI is in a transition phase:
+The music UI uses React and TanStack Router. Four pages still render legacy
+content: Settings, Help, Hydrabase, and Chat. They use the same router as the
+React pages, not a parallel navigation system. The video shell owns its own
+navigation and shares selected legacy content with music.
 
-- most pages still render through the legacy vanilla JS shell
-- `/issues` is rendered by the new React app
-- a small shell bridge keeps both runtimes aware of the active page, profile context, and navigation state
+## Routing and shell ownership
 
-## How It Fits Together
+`src/platform/shell/route-manifest.ts` defines music page IDs, paths, rendering
+ownership, contextual sidebar targets, and URL builders. Artist and label links
+use those builders in both React and classic scripts.
 
-```mermaid
-flowchart LR
-    Browser["Browser parses /webui/index.html"]
-    Legacy["Legacy shell scripts\n(core.js -> ... -> init.js)"]
-    Bridge["shell-bridge.js\nwindow.SoulSyncWebShellBridge"]
-    React["Vite React app\nsrc/app/main.tsx"]
-    Router["TanStack Router\nwindow.SoulSyncWebRouter"]
+The navigation flow is:
 
-    Browser --> Legacy
-    Browser --> React
-    Legacy --> Bridge
-    React --> Router
-    Router --> Bridge
-    Bridge --> Legacy
-```
+1. A link, React navigation, or the classic `navigateToPage` compatibility entry
+   requests a router navigation.
+2. `src/routes/__root.tsx` waits for profile context and checks access before
+   child loaders run. The index route redirects to the profile home.
+3. `ShellRouteController` observes committed route matches and activates the
+   corresponding shell host. Direct loads, redirects, and Back/Forward follow
+   this same path. Query-only changes do not reinitialize legacy pages.
+4. `static/shell-bridge.js` applies the supplied route to the DOM: host visibility,
+   sidebar highlighting, `currentPage`, and shared visual effects. For legacy
+   pages it schedules content initialization after paint and returns cleanup
+   that cancels pending work on navigation.
 
-## Runtime Roles
+The bridge does not resolve URLs, check permissions, redirect, or write history.
+`static/init.js` still initializes profiles and shared services, but download
+snapshot hydration no longer chooses or activates a music landing page.
 
-- `webui/static/init.js`
-  - boots the legacy shell
-  - selects the active profile
-  - handles the legacy page loading flow
+Video URLs are not interpreted as music pages. The music catch-all leaves
+`/video-*` to the video shell; unknown music URLs redirect to the profile home.
 
-- `webui/static/shell-bridge.js`
-  - owns the browser-side bridge object
-  - exposes `window.SoulSyncWebShellBridge`
-  - owns the shared page chrome and route handoff helpers
+### Adding a music page
 
-- `webui/src/app/main.tsx`
-  - mounts the React app
-  - binds `window.SoulSyncWebRouter`
+- Add its identity, path, rendering kind, and optional contextual `navPageId` to
+  the manifest.
+- Add its TanStack route under `src/routes/`. Do not add another permission gate
+  or page-activation effect: the root already handles both.
+- For legacy content, add its container and initialization to `index.html` and
+  `static/init.js`; the root controller activates it through the same adapter.
+- Keep URL-prefix handling at the boundary using `appURL`; route IDs and shared
+  URL builders remain logical, unprefixed paths.
 
-- `webui/src/platform/shell/route-controllers.tsx`
-  - listens for bridge readiness
-  - keeps React pages aligned with the shell
+## Bootstrap and load order
 
-## Load Order
+`index.html` loads `url-base.js` before either runtime. Classic scripts provide
+shared playback, settings, profiles, and other legacy services. The synchronous
+`static/dist/shell.js` bundle publishes typed shell globals, including the shared
+artist/label URL builders. `init.js` and then `shell-bridge.js` install the shell.
 
-The current order in `index.html` matters:
+The deferred React module in `src/app/main.tsx` binds `window.SoulSyncWebRouter`
+and mounts the router. The React bundle is required for music routing, including
+legacy-rendered pages. There is no shell-only history fallback.
 
-1. legacy shell scripts load first
-2. `init.js` sets up the shell runtime
-3. `shell-bridge.js` publishes the bridge and shared chrome helpers after the shell state exists
-4. the Vite React app is injected through `{{ vite_assets('body') }}` and boots as a module after parsing
+Run the full `npm run build`, not just `vite build`: the second build produces
+`static/dist/shell.js`, which the app also needs.
 
-That order avoids load-time references to missing globals and keeps the React side able to react to bridge readiness events. The React entry can start fetching early, but the shell bridge and legacy globals are already available by the time the React runtime starts acting on them.
-
-## Notes
-
-- The bridge is intentionally small and browser-only.
-- This is the start of the migration, not a full replacement of the legacy shell.
-- When adding another React page, check whether it needs:
-  - a route entry in `webui/src/platform/shell/route-manifest.ts`
-  - bridge typings in `webui/src/platform/shell/globals.d.ts`
-  - a legacy fallback path in `webui/static/init.js`
-  - bridge glue or handoff logic in `webui/static/shell-bridge.js`
-
-## Folder Layout
-
-The React webui uses a small set of predictable folders so route slices stay easy to extend,
-test, and understand.
+## Source layout
 
 ```text
-webui/src/
-  app/         React bootstrap, router, query client, shared API client
+src/
+  app/         React bootstrap, router, query client, API client
   components/  Shared UI primitives
-  platform/    Shell bridge and browser/platform integration
-  routes/      Route-local code and TanStack Router pages
-  test/        Shared test utilities and setup helpers
+  features/    Shared domain workflows
+  platform/    Shell contracts, route manifest, browser integration
+  routes/      Route-local data, UI, and TanStack routing entries
+  shell/       Typed implementations exposed to remaining classic scripts
+  test/        Shared test utilities and legacy integration tests
 ```
 
-Migration planning docs live under `webui/docs/migration/`.
+Keep route-specific code inside its route slice: `route.tsx` for routing,
+`-ui/` for UI, and `-`-prefixed files for local APIs, types, and helpers.
+Move code into shared folders only when it is genuinely shared. Prefer a few
+cohesive files over many tiny files with overlapping responsibilities.
 
-- keep the high-level route backlog there
-- add one route-specific sketch per migration task
-- keep migration notes close to the WebUI code rather than the repo root
+Older page-migration planning documents live in `docs/migration/`. Their
+historical wave lists are not the current ownership inventory; use the manifest.
 
-### Route Slices
+## Development and validation
 
-- Keep route-specific code inside `webui/src/routes/<route>/`.
-- Put the routing entry in `route.tsx`.
-- Put route-local UI in a `-ui/` folder.
-- Prefix non-routing files with `-` so TanStack Router ignores them.
-- Keep the route slice small and cohesive.
-- Prefer a few files with clear responsibilities over many tiny files with overlapping names.
+See [the root README](../README.md#local-development) for backend and frontend
+startup.
 
-Example:
-
-```text
-webui/src/routes/issues/
-  route.tsx
-  -issues.types.ts
-  -issues.api.ts
-  -issues.helpers.ts
-  -issues.api.test.ts
-  -issues.helpers.test.ts
-  -ui/
-    issues-page.tsx
-    issue-detail-modal.tsx
-    issue-domain-host.tsx
+```sh
+npm run check
+npm test
+npm run build
 ```
 
-The initial `issues` slice is the model to follow:
+The built-shell navigation tests run the actual HTML, classic scripts, and React
+bundle in Chromium with stubbed API responses, without a backend:
 
-- `-issues.api.ts` holds request code and query options
-- `-issues.helpers.ts` holds pure normalization and formatting
-- `-issues.types.ts` holds shared types
-- `-ui/` holds the page, modal, and legacy handoff UI
+```sh
+npx playwright test tests/shell-routes.smoke.spec.ts -g 'music navigation'
+```
 
-### Shared Code
+They cover all declared music pages, history, permissions, native links,
+query-only navigation, startup hydration, URL prefixes, video handoffs, and
+mobile drawer gestures. The other E2E tests may require a running backend.
 
-- Put reusable UI in `webui/src/components/`.
-- Put shell integration in `webui/src/platform/`.
-- Put bootstrap and app-wide wiring in `webui/src/app/`.
-- Move code up a level only when it is genuinely shared.
-- Avoid creating new conventions that overlap with existing ones.
-
-### Testing Choices
-
-We have a lot of testing tools available, but we do not need all of them for every feature.
-
-- Use plain unit tests for pure functions and small transforms.
-- Use React component or route tests when the behavior lives in the UI or router.
-- Use MSW-backed tests when request shape, response handling, or error handling matters.
-- Use Playwright when the behavior is best proven end-to-end with the server and browser together.
-- Prefer the smallest test setup that still proves the thing that can regress.
-
-## Development
-
-The repo root now owns the full local-dev instructions. Start there for the
-portable launcher and backend/frontend setup:
-
-1. [README.md](../README.md) for the end-to-end dev flow
-2. `npm run check` and `npm run fix` for React-side linting and formatting
+Use unit tests for pure rules, component/route tests for UI behavior, and MSW
+where request/response contracts matter. Use the existing visual suite for
+appearance checks; do not update baselines for behavior-preserving refactors.
+See [tests/visual/README.md](tests/visual/README.md).

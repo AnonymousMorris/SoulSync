@@ -100,8 +100,9 @@ describe('stats route', () => {
     await waitFor(() => expect(screen.getByTestId('stats-page')).toBeInTheDocument());
     expect(await screen.findByText('Listening Stats')).toBeInTheDocument();
     expect(screen.getByText('24')).toBeInTheDocument();
-    expect(window.SoulSyncWebShellBridge?.showReactHost).toHaveBeenCalledWith('stats');
-    expect(window.SoulSyncWebShellBridge?.setActivePageChrome).toHaveBeenCalledWith('stats');
+    expect(window.SoulSyncWebShellBridge?.activatePage).toHaveBeenCalledWith(
+      expect.objectContaining({ pageId: 'stats', kind: 'react' }),
+    );
   });
 
   it('still renders when listening stats status prefetch fails', async () => {
@@ -485,9 +486,7 @@ describe('stats route survives a backend outage', () => {
 
     renderStatsRoute(['/stats']);
 
-    await waitFor(() =>
-      expect(window.SoulSyncWebShellBridge!.showReactHost).toHaveBeenCalledWith('stats'),
-    );
+    await waitFor(() => expect(screen.getByTestId('stats-page')).toBeInTheDocument());
     expect(screen.queryByText('Something went wrong')).toBeNull();
   });
 });

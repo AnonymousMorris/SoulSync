@@ -9,9 +9,8 @@ import { createTestQueryClient } from '@/test/query-client';
 import { createShellBridge } from '@/test/shell-bridge';
 
 /**
- * Rendered through the real router: the page calls useReactPageShell, which
- * needs a RouterProvider, and the route is what supplies the id + name. The
- * same harness artist-detail uses.
+ * Rendered through the real router, which supplies shell activation and the
+ * id/name parameters. The same harness artist-detail uses.
  */
 function renderLabel(entry = '/label-detail/mb-1?name=Warp') {
   const queryClient = createTestQueryClient();

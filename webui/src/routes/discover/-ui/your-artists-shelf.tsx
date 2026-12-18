@@ -8,6 +8,7 @@ import {
   sourceColor,
   watchlistButtonTitle,
 } from '../-discover.your-artists';
+import { ARTISTS_REFRESH_SUBTITLE } from '../-discover.your-artists-actions';
 import { DiscoverSection } from './discover-section';
 
 /**
@@ -61,7 +62,8 @@ export function YourArtistsShelf({
     <DiscoverSection
       id="your-artists-section"
       title="Your Artists"
-      subtitle={subtitle}
+      subtitle={refreshing ? ARTISTS_REFRESH_SUBTITLE : subtitle}
+      visible={refreshing || undefined}
       count={artists.length}
       loaded={loaded}
       actions={

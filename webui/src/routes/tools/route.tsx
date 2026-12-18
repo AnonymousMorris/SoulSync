@@ -1,7 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { guardPageAccess } from '@/platform/shell/route-guard';
-
 import { ToolsPage } from './-ui/tools-page';
 
 /**
@@ -12,8 +10,5 @@ import { ToolsPage } from './-ui/tools-page';
  * happy to render around.
  */
 export const Route = createFileRoute('/tools')({
-  beforeLoad: ({ context }) => {
-    guardPageAccess(context.shell.bridge, 'tools');
-  },
   component: ToolsPage,
 });

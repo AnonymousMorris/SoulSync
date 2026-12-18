@@ -1,7 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { guardPageAccess } from '@/platform/shell/route-guard';
-
 import { WishlistPage } from './-ui/wishlist-page';
 import {
   wishlistArtistPhotosQueryOptions,
@@ -13,9 +11,6 @@ import { wishlistSearchSchema } from './-wishlist.types';
 
 export const Route = createFileRoute('/wishlist')({
   validateSearch: wishlistSearchSchema,
-  beforeLoad: ({ context }) => {
-    guardPageAccess(context.shell.bridge, 'wishlist');
-  },
   loader: async ({ context }) => {
     const { profile } = context.shell;
     const { queryClient } = context;

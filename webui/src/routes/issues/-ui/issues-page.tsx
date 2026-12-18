@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Select, TextInput } from '@/components/form';
 import { PageHeader } from '@/components/page-header';
 import { Show } from '@/components/primitives';
-import { useProfile, useReactPageShell } from '@/platform/shell/route-controllers';
+import { useProfile } from '@/platform/shell/route-controllers';
 
 import type {
   IssueCounts,
@@ -49,7 +49,6 @@ import { IssueDetailModal } from './issue-detail-modal';
 import styles from './issues-page.module.css';
 
 export function IssuesPage() {
-  useReactPageShell('issues');
   const queryClient = useQueryClient();
   const navigate = useNavigate({ from: Route.fullPath });
   const params = Route.useSearch();

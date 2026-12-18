@@ -1,7 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { guardPageAccess } from '@/platform/shell/route-guard';
-
 import { SyncPage } from './-ui/sync-page';
 
 /**
@@ -15,8 +13,5 @@ import { SyncPage } from './-ui/sync-page';
  * does not cancel it, matching the vanilla's engine-owned manager.
  */
 export const Route = createFileRoute('/sync')({
-  beforeLoad: ({ context }) => {
-    guardPageAccess(context.shell.bridge, 'sync');
-  },
   component: SyncPage,
 });

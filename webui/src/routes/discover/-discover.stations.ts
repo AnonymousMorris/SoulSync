@@ -74,8 +74,8 @@ export const STATIONS_URL = '/api/discover/stations';
  * collapsed every error to `[]`, which rendered exactly like "you have no
  * stations" — the caller could not tell a down backend from an empty library.
  */
-export async function fetchStations(): Promise<Station[]> {
-  const response = await fetch(STATIONS_URL);
+export async function fetchStations(signal?: AbortSignal): Promise<Station[]> {
+  const response = await fetch(STATIONS_URL, { signal });
   if (!response.ok) throw new Error(`stations request failed (${response.status})`);
   const data = (await response.json()) as {
     success?: boolean;

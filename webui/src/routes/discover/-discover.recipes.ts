@@ -44,8 +44,8 @@ export interface RecipeMixCard {
 
 type Result = { success?: boolean; error?: string };
 
-export function fetchRecipes(): Promise<Result & { mixes?: RecipeMixCard[] }> {
-  return readJson(apiClient.get('discover/recipes'));
+export function fetchRecipes(signal?: AbortSignal): Promise<Result & { mixes?: RecipeMixCard[] }> {
+  return readJson(apiClient.get('discover/recipes', { signal }));
 }
 
 export function saveRecipe(

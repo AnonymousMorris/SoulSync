@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getShellProfileContext } from '@/platform/shell/bridge';
+import { buildArtistDetailPath } from '@/platform/shell/route-manifest';
 
 import type { WebLens } from '../-discover.artist-web';
 import type { CacheItem } from '../-discover.cache-sections';
@@ -14,14 +15,7 @@ import type { DiscoverHeroArtist } from '../-discover.types';
 import type { YourAlbum } from '../-discover.your-albums-actions';
 import type { GenreDiveData } from './genre-dive-modal';
 
-import {
-  fetchBecauseYouListenTo,
-  fetchGenreDeepDive,
-  fetchFlow,
-  fetchInbox,
-  fetchLbPlaylist,
-  fetchWeekStats,
-} from '../-discover.api';
+import { fetchGenreDeepDive, fetchFlow, fetchLbPlaylist } from '../-discover.api';
 import { useDominantColor } from '../-discover.backdrop';
 import { bpMetaStats, BP_NO_PLAYLIST_TRACKS } from '../-discover.build-playlist';
 import {
@@ -45,7 +39,6 @@ import { quickTiles } from '../-discover.greeting';
 import { normalizeTrack } from '../-discover.helpers';
 import { heroPicksForModal, HERO_PICKS_TITLE } from '../-discover.hero';
 import { inboxArtistRef } from '../-discover.inbox';
-import { discoverLimiter } from '../-discover.limiter';
 import {
   lbStatusBase,
   lbSyncFailedId,
@@ -58,10 +51,10 @@ import { syncBubbleImage, toSyncTracks } from '../-discover.playlist-sync';
 import { pickConcert, pickPosterAlbum, posterDay } from '../-discover.posters';
 import { profileKey, useProfileScope } from '../-discover.profile-scope';
 import { pickSpotlight, releaseKind, shortDate, tasteGap, weekSummary } from '../-discover.pulse';
+import { discoverQueryOptions, inboxQueryOptions } from '../-discover.queries';
 import { keepRecipe, recipeVerb, refreshRecipe, type RecipeMixCard } from '../-discover.recipes';
 import { recSource, recommendedVisible } from '../-discover.recommended';
 import {
-  fetchStations,
   stationSyncKey,
   stationTitle,
   stationVirtualId,
@@ -142,14 +135,8 @@ import { YourArtistsShelf } from './your-artists-shelf';
  * do.
  */
 
-/** buildArtistDetailPath (init.js 2964): /artist-detail/<source>/<id>. */
 function detailPath(artistId: unknown, source?: string | null, name?: string | null): string {
-  const normalized =
-    String(source ?? '')
-      .trim()
-      .toLowerCase() || 'library';
-  const path = `/artist-detail/${encodeURIComponent(normalized)}/${encodeURIComponent(String(artistId))}`;
-  return name ? `${path}?name=${encodeURIComponent(name)}` : path;
+  return buildArtistDetailPath(String(artistId), source, name);
 }
 
 /** The source-logo urls core.js holds as globals (915-922) — shared assets. */
@@ -211,12 +198,6 @@ function LbSyncStatus({ identifier }: { identifier: string }) {
   );
 }
 
-/** A section outcome's payload when it succeeded, else undefined. */
-function okData<T>(outcome: unknown): T | undefined {
-  const o = outcome as { kind?: string; data?: T } | undefined;
-  return o?.kind === 'ok' ? o.data : undefined;
-}
-
 interface DiscoveryZoneProps {
   id: string;
   title: string;
@@ -245,6 +226,11 @@ function DiscoveryZone({ id, title, subtitle, tone, children }: DiscoveryZonePro
 }
 
 export function DiscoverPage() {
+  const profileId = useProfileScope();
+  return <DiscoverContent key={profileKey(profileId)} />;
+}
+
+function DiscoverContent() {
   const page = useDiscoverPage();
   const mixes = useDiscoverMixes(page.aboveFoldSettled);
   const queryClient = useQueryClient();
@@ -258,10 +244,10 @@ export function DiscoverPage() {
   const hero = useHero(heroArtists, (t) => toast(t.message, t.level));
   const rec = useRecommended((t) => toast(t.message, t.level));
   const dial = useAdventurousness(
-    okData<{ value?: number }>(page.sections.adventurousness?.data)?.value ?? 0.3,
+    (page.sections.adventurousness?.data as { value?: number } | undefined)?.value ?? 0.3,
   );
   const artists = useYourArtists((t) => toast(t.message, t.level));
-  const albums = useYourAlbums((t) => toast(t.message, t.level));
+  const albums = useYourAlbums((t) => toast(t.message, t.level), page.aboveFoldSettled);
   const blacklist = useBlacklist((t) => toast(t.message, t.level));
   const lastfm = useLastfmRadio((t) => toast(t.message, t.level));
   const lb = useListenBrainz((t) => toast(t.message, t.level));
@@ -300,14 +286,13 @@ export function DiscoverPage() {
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [layoutSaving, setLayoutSaving] = useState(false);
   const bylt = useQuery({
-    queryKey: ['discover', 'bylt', profileKey(profileId)] as const,
-    queryFn: () => discoverLimiter.run(fetchBecauseYouListenTo),
+    ...discoverQueryOptions(profileId, 'bylt'),
     staleTime: BYLT_STALE_MS,
     gcTime: BYLT_STALE_MS * 2,
     retry: false,
     enabled: page.aboveFoldSettled,
   });
-  const byltData = okData<ByltPayload>(bylt.data) ?? null;
+  const byltData = (bylt.data as ByltPayload | undefined) ?? null;
   const byltRows: ByltSection[] = byltSections(byltData);
   const byltNote = byltStatusNote(byltData);
 
@@ -315,8 +300,7 @@ export function DiscoverPage() {
   // version fetched into local state and collapsed every failure to an empty
   // array, which rendered exactly like "you have no stations".
   const stationsQuery = useQuery({
-    queryKey: ['discover', 'stations', profileKey(profileId)] as const,
-    queryFn: () => discoverLimiter.run(fetchStations),
+    ...discoverQueryOptions(profileId, 'stations'),
     staleTime: BYLT_STALE_MS,
     gcTime: BYLT_STALE_MS * 2,
     retry: false,
@@ -325,8 +309,7 @@ export function DiscoverPage() {
   // your week: the stats worker's cached summary. instant (a metadata read),
   // so it rides with the first paint instead of waiting for tier 2.
   const weekQuery = useQuery({
-    queryKey: ['discover', 'week-stats', profileKey(profileId)] as const,
-    queryFn: () => discoverLimiter.run(fetchWeekStats),
+    ...discoverQueryOptions(profileId, 'week-stats'),
     staleTime: BYLT_STALE_MS,
     gcTime: BYLT_STALE_MS * 2,
     retry: false,
@@ -340,15 +323,6 @@ export function DiscoverPage() {
   const [videosOn, setVideosOn] = useVideoBackdropsEnabled();
   const heroGlow = useDominantColor(hero.artist?.image_url ?? null);
   const stationPreview = useStationPreview();
-  // A profile switch discards an open preview: it belongs to the old profile,
-  // and a response already in flight for it must never fill this one in.
-  const lastProfile = useRef(profileId);
-  useEffect(() => {
-    if (lastProfile.current !== profileId) {
-      lastProfile.current = profileId;
-      stationPreview.reset();
-    }
-  }, [profileId, stationPreview]);
 
   // Obligation: resume mid-flight syncs + rehydrate yesterday's download bar.
   useEffect(() => {
@@ -904,17 +878,18 @@ export function DiscoverPage() {
   }, []);
 
   // ── Section payloads the render below reads more than once ─────────────
-  const season = okData<SeasonData>(page.sections.seasonal?.data) ?? null;
-  const recPayload = okData<{ artists?: RecommendedArtist[]; source?: string }>(
-    page.sections.recommendedArtists?.data,
-  );
+  const season = (page.sections.seasonal?.data as SeasonData | undefined) ?? null;
+  const recPayload = page.sections.recommendedArtists?.data as
+    | { artists?: RecommendedArtist[]; source?: string }
+    | undefined;
   const recArtists = recommendedVisible(recPayload?.artists ?? []);
 
   // Once a shelf has rows: enrich image-less cards AND batch-confirm which
   // are already watched (checkRecommendedWatchlistStatuses, 694/801) — the
   // vanilla does both per shelf load, listening recs included.
   const listeningArtists = recommendedVisible(
-    okData<{ artists?: RecommendedArtist[] }>(page.sections.listeningRecs?.data)?.artists ?? [],
+    (page.sections.listeningRecs?.data as { artists?: RecommendedArtist[] } | undefined)?.artists ??
+      [],
   );
   // Whichever shelf opened the View All modal supplies its artists. the hero
   // has its own rotation, never the Artists You'll Like list.
@@ -922,9 +897,9 @@ export function DiscoverPage() {
     recModalKind === 'picks'
       ? page.hero.data
       : recModalKind === 'listening'
-        ? okData<{ artists?: RecommendedArtist[]; source?: string }>(
-            page.sections.listeningRecs?.data,
-          )
+        ? (page.sections.listeningRecs?.data as
+            | { artists?: RecommendedArtist[]; source?: string }
+            | undefined)
         : recPayload;
   const heroPicks = useMemo(() => heroPicksForModal(heroArtists), [heroArtists]);
   const modalArtists =
@@ -961,12 +936,21 @@ export function DiscoverPage() {
       // always: 'Build a mix' lives in its header, so it must be reachable
       // before there is a single mix
       if (id === 'your-mixes-section') return true;
+      if (id === 'your-albums-section') return !albums.grid.hidden;
+      if (id === 'your-artists-section' && artists.refresh.refreshing) return true;
       if (id === 'year-mixes-section') return mixes.decadeMixes.length > 0;
       if (id === 'mood-mixes-section') return mixes.moodMixes.length > 0;
       if (id === 'discover-bylt-sections') return byltRows.length > 0;
       return page.hasContent(id);
     },
-    [lastfm.configured, mixes, byltRows.length, page],
+    [
+      lastfm.configured,
+      albums.grid.hidden,
+      artists.refresh.refreshing,
+      mixes,
+      byltRows.length,
+      page,
+    ],
   );
 
   const cacheShelf = (id: DiscoverSectionId) => {
@@ -1056,7 +1040,7 @@ export function DiscoverPage() {
         const kind = id === 'listening-recs-section' ? 'listening' : 'recommended';
         const q =
           kind === 'listening' ? page.sections.listeningRecs : page.sections.recommendedArtists;
-        const payload = okData<{ artists?: RecommendedArtist[]; source?: string }>(q?.data);
+        const payload = q?.data as { artists?: RecommendedArtist[]; source?: string } | undefined;
         const items = recommendedVisible(payload?.artists ?? []);
         return (
           <RecommendedShelf
@@ -1105,9 +1089,11 @@ export function DiscoverPage() {
           <YourAlbumsShelf
             albums={albums.grid.albums}
             total={albums.grid.total}
+            visible={!albums.grid.hidden}
             page={albums.grid.state.page}
-            loaded={albums.grid.phase !== 'loading'}
-            loading={albums.grid.phase === 'loading'}
+            loaded={albums.grid.phase === 'ready'}
+            loading={albums.grid.phase === 'loading' || albums.grid.phase === 'stale'}
+            message={albums.grid.message}
             subtitle={albums.grid.subtitle}
             query={albums.grid.state.search}
             status={albums.grid.state.status}
@@ -1333,8 +1319,8 @@ export function DiscoverPage() {
   // the poster row: a show coming up (the inbox's concerts, shared with the
   // inbox list's own query), a second release, and your week's number one
   const inboxQuery = useQuery({
-    queryKey: ['discover', 'inbox', 'new'] as const,
-    queryFn: () => fetchInbox('new'),
+    ...inboxQueryOptions(profileId, 'new'),
+    staleTime: 0,
     retry: false,
   });
   const concert = pickConcert(inboxQuery.data?.items);

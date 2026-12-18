@@ -1,4 +1,4 @@
-import { createMemoryHistory } from '@tanstack/react-router';
+import { createMemoryHistory, isRedirect } from '@tanstack/react-router';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +7,8 @@ import {
   type ShellProfileContext,
   type ShellPageId,
 } from '@/platform/shell/bridge';
+import { buildShellPageHref, shellRouteManifest } from '@/platform/shell/route-manifest';
+import { Route as RootRoute } from '@/routes/__root';
 import { HttpResponse, http, server } from '@/test/msw';
 import { createTestQueryClient } from '@/test/query-client';
 import { createShellBridge } from '@/test/shell-bridge';
@@ -83,7 +85,9 @@ describe('createAppRouter', () => {
     try {
       render(<AppRouterProvider router={router} queryClient={queryClient} />);
       await waitFor(() => expect(screen.getByTestId('issues-board')).toBeInTheDocument());
-      expect(window.SoulSyncWebShellBridge?.showReactHost).toHaveBeenCalledWith('issues');
+      expect(window.SoulSyncWebShellBridge?.activatePage).toHaveBeenCalledWith(
+        expect.objectContaining({ pageId: 'issues', kind: 'react' }),
+      );
       expect(history.location.pathname).toBe('/soulsync/issues');
     } finally {
       meta.remove();
@@ -103,9 +107,9 @@ describe('createAppRouter', () => {
       expect(screen.getByTestId('issues-board')).toBeInTheDocument();
     });
 
-    expect(window.SoulSyncWebShellBridge?.showReactHost).toHaveBeenCalledWith('issues');
-    expect(window.SoulSyncWebShellBridge?.setActivePageChrome).toHaveBeenCalledWith('issues');
-    expect(window.SoulSyncWebShellBridge?.activateLegacyPath).not.toHaveBeenCalled();
+    expect(window.SoulSyncWebShellBridge?.activatePage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ pageId: 'issues', kind: 'react' }),
+    );
   });
 
   it('routes non-migrated paths through the legacy fallback handler', async () => {
@@ -120,7 +124,9 @@ describe('createAppRouter', () => {
     render(<AppRouterProvider router={router} queryClient={queryClient} />);
 
     await waitFor(() => {
-      expect(window.SoulSyncWebShellBridge?.activateLegacyPath).toHaveBeenCalledWith('/settings');
+      expect(window.SoulSyncWebShellBridge?.activatePage).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ pageId: 'settings', kind: 'legacy' }),
+      );
     });
   });
 
@@ -138,6 +144,40 @@ describe('createAppRouter', () => {
     await waitFor(() => {
       expect(history.location.pathname).toBe('/discover');
     });
+  });
+
+  it.each(shellRouteManifest)(
+    'guards $pageId in the root before child loaders run',
+    async ({ pageId }) => {
+      const bridge = createShellBridge({
+        isPageAllowed: vi.fn((id) => id !== pageId),
+        getProfileHomePage: vi.fn(() => (pageId === 'help' ? 'issues' : 'help')),
+      });
+      window.SoulSyncWebShellBridge = bridge;
+      let denied: unknown;
+      try {
+        await RootRoute.options.beforeLoad?.({
+          context: { queryClient: createTestQueryClient() },
+          location: { pathname: buildShellPageHref(pageId, { artistId: 42, labelId: 'warp' }) },
+        } as never);
+      } catch (error) {
+        denied = error;
+      }
+      expect(isRedirect(denied)).toBe(true);
+      expect(bridge.isPageAllowed).toHaveBeenCalledWith(pageId);
+      expect(bridge.activatePage).not.toHaveBeenCalled();
+    },
+  );
+
+  it('leaves video activation to the video shell', async () => {
+    window.SoulSyncWebShellBridge = createShellBridge();
+    const queryClient = createTestQueryClient();
+    const history = createMemoryHistory({ initialEntries: ['/video-dashboard'] });
+    const router = createAppRouter({ history, queryClient });
+    render(<AppRouterProvider router={router} queryClient={queryClient} />);
+    await waitFor(() => expect(router.state.status).toBe('idle'));
+    expect(history.location.pathname).toBe('/video-dashboard');
+    expect(window.SoulSyncWebShellBridge.activatePage).not.toHaveBeenCalled();
   });
 
   it('waits for profile context before rendering React routes', async () => {
@@ -176,7 +216,9 @@ describe('createAppRouter', () => {
     render(<AppRouterProvider router={router} queryClient={queryClient} />);
 
     await waitFor(() => {
-      expect(window.SoulSyncWebShellBridge?.activateLegacyPath).toHaveBeenCalledWith('/settings');
+      expect(window.SoulSyncWebShellBridge?.activatePage).toHaveBeenCalledWith(
+        expect.objectContaining({ pageId: 'settings', kind: 'legacy' }),
+      );
     });
 
     expect(history.location.pathname).toBe('/settings');

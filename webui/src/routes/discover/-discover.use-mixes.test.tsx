@@ -49,7 +49,7 @@ function stub({
       if (radar === 'error') return HttpResponse.json({}, { status: 500 });
       return json({ tracks: radar });
     }),
-    http.get('/api/discover/discovery-weekly', () => json({ tracks: weekly })),
+    http.get('/api/discover/weekly', () => json({ tracks: weekly })),
     http.get('/api/discover/seasonal/current', () => {
       hits.push('seasonal-current');
       return json({
@@ -71,6 +71,7 @@ function stub({
     ].map((path) => http.get(path, () => json({ tracks: personalized }))),
     http.get('/api/discover/personalized/daily-mixes', () => json({ mixes: daily })),
     http.get('/api/discover/moods', () => json({ mixes: [] })),
+    http.get('/api/discover/recipes', () => json({ mixes: [] })),
     http.get('/api/discover/for-you', () => json({ mixes: [] })),
     http.get('/api/discover/decades/available', () => {
       hits.push('decades');
@@ -264,21 +265,20 @@ describe('useDiscoverMixes', () => {
 });
 
 describe('the feeder fetchers', () => {
-  it('wrap their endpoints in section outcomes, error included', async () => {
+  it('return payloads and reject transport failures', async () => {
     stub({ radar: [track('r')], weekly: [] });
     const radar = await fetchReleaseRadar();
-    expect(radar.kind).toBe('ok');
-    expect((radar as unknown as { data: { tracks: unknown[] } }).data.tracks).toEqual([track('r')]);
-    expect((await fetchDiscoveryWeekly()).kind).toBe('ok');
+    expect(radar.tracks).toEqual([track('r')]);
+    expect((await fetchDiscoveryWeekly()).tracks).toEqual([]);
 
     stub({ radar: 'error' });
-    expect((await fetchReleaseRadar()).kind).toBe('error');
+    await expect(fetchReleaseRadar()).rejects.toThrow();
   });
 
   it('keys the seasonal playlist path by the season', async () => {
     stub({ seasonalPlaylist: [track('s')] });
     const out = await fetchSeasonalPlaylist('winter');
-    expect(out.kind).toBe('ok');
+    expect(out.tracks).toEqual([track('s')]);
     expect(hits).toContain('seasonal-playlist');
   });
 });
