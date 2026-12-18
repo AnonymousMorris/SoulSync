@@ -195,6 +195,8 @@ export function useDiscoverRefresh(
     // The shelf is fresh; expire cached browse pages without fetching it twice.
     void client.invalidateQueries({
       queryKey: ['discover', artist ? 'your-artists-all' : 'your-albums', profileKey(profileId)],
+      // The album grid returns to page one; don't reload a filter we're leaving.
+      refetchType: artist ? 'active' : 'none',
       predicate: (q) => q.queryHash !== hashKey(options.queryKey),
     });
     callbacks.current.onReady?.();

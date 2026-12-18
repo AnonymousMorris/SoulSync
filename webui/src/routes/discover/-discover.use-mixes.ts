@@ -60,16 +60,22 @@ export interface DiscoverMixesController {
   moodMixes: DiscoverMix[];
 }
 
-/** Play-only cards from owned tracks: moods, on repeat, rewind and blends. */
-export function mixCardsFrom(payload: Record<string, unknown> | undefined): DiscoverMix[] {
+/** Play-only cards from owned tracks. Daily mixes can also explain their picks. */
+export function mixCardsFrom(
+  payload: Record<string, unknown> | undefined,
+  kind: 'daily' | 'standard' = 'standard',
+): DiscoverMix[] {
   if (!Array.isArray(payload?.mixes)) return [];
   return (payload.mixes as Record<string, unknown>[]).flatMap((raw) => {
     const tracks = Array.isArray(raw.tracks) ? raw.tracks : [];
     if (!tracks.length || typeof raw.key !== 'string') return [];
-    const subtitle = typeof raw.subtitle === 'string' ? raw.subtitle : undefined;
-    return [
-      { key: raw.key, title: String(raw.name || raw.key), subtitle, blurb: subtitle, tracks },
-    ];
+    const title = typeof raw.name === 'string' && raw.name ? raw.name : raw.key;
+    const blurb = typeof raw.subtitle === 'string' && raw.subtitle ? raw.subtitle : undefined;
+    const subtitle =
+      kind === 'daily'
+        ? explanationLine(raw.explanation as Explanation | undefined) || blurb || ''
+        : blurb;
+    return [{ key: raw.key, title, subtitle, blurb, tracks }];
   });
 }
 
@@ -101,21 +107,7 @@ export function useDiscoverMixes(belowFoldReady = true): DiscoverMixesController
     enabled: Boolean(seasonKey && seasonalHasPlaylist(season)),
   });
 
-  const mixes: DiscoverMix[] = [];
-  if (Array.isArray(daily.data?.mixes)) {
-    for (const raw of daily.data.mixes as Record<string, unknown>[]) {
-      if (!Array.isArray(raw.tracks) || !raw.tracks.length || typeof raw.key !== 'string') continue;
-      mixes.push({
-        key: raw.key,
-        title: String(raw.name || raw.key),
-        tracks: raw.tracks,
-        subtitle:
-          explanationLine(raw.explanation as Explanation | undefined) || String(raw.subtitle || ''),
-        blurb: typeof raw.subtitle === 'string' && raw.subtitle ? raw.subtitle : undefined,
-      });
-    }
-  }
-  mixes.push(...mixCardsFrom(forYou.data));
+  const mixes = [...mixCardsFrom(daily.data, 'daily'), ...mixCardsFrom(forYou.data)];
   for (const [i, feeder] of FEEDERS.entries()) {
     const tracks = feeders[i].data?.tracks;
     if (Array.isArray(tracks) && tracks.length)
